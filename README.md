@@ -23,14 +23,16 @@
 - 自己的模型 API Key，或可访问的 OpenAI 兼容服务。
 - **不需要 Node.js。** 仓库的 `Native/bin/SiriAIUltraNative` 是已构建的 universal（arm64 + x86_64）Release 二进制。要从源码重新构建则需要 Xcode（见下）。
 
-## 一键使用
+## 交互式管理（一键安装 / 卸载）
 
 ```bash
-# 在 Finder 中双击 一键安装.command，或在终端里：
-./一键安装.command
+# 在 Finder 中双击 一键管理.command，或在终端里：
+./一键管理.command
 ```
 
-`一键安装.command` 优先调用 `Native/bin/SiriAIUltraNative install --resources 第三方源码/siri-llm/dist`。安装器会自己通过 `execv /usr/bin/sudo` 重新执行，保持终端 TTY 正常提示密码，然后：
+脚本会显示当前状态和菜单：`1` 安装 / 更新，`2` 卸载 / 还原，`3` 查看完整状态，`4` 退出。选 `2` 会再确认一次；操作后会回到菜单，可以马上再选 `1` 装回来。
+
+选 `1` 时调用 `Native/bin/SiriAIUltraNative install --resources 第三方源码/siri-llm/dist`。安装器会自己通过 `execv /usr/bin/sudo` 重新执行，保持终端 TTY 正常提示密码，然后：
 
 1. 停掉正在运行的旧服务、确认 443 端口空闲；
 2. 把 `SiriAIUltraNative` 和四个协议资源复制到 `/Library/Application Support/SiriAIUltra/app/`；
@@ -70,13 +72,13 @@ siriaiultra open
 
 > 需要重新安装时，也可以运行已安装的 `/usr/local/bin/siriaiultra install`；它会从当前安装副本中复制资源。
 
-## 一键还原
+## 卸载 / 还原
 
 ```bash
 siriaiultra restore
 # 或者
 ./Native/bin/SiriAIUltraNative restore
-# 或在 Finder 中双击 一键还原.command
+# 或在 一键管理.command 菜单里选 2
 ```
 
 原生 Swift 的 `restore` 会：
