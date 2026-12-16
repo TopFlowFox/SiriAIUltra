@@ -34,6 +34,11 @@ window.__ModuleLoader__.load({
         cursor: 'pointer',
         font: 'inherit',
       },
+      optionInactive: {
+        // Switch the complete border value with the selection state. Changing
+        // border-color alone leaves a stale white border in this React setup.
+        border: '0.5px solid var(--dsw-alias-border-l1)',
+      },
       optionActive: {
         // DSH's dark theme brand token is near-white, so use a literal blue
         // tint for the selected option to make the two choices unmistakable.
@@ -73,7 +78,7 @@ window.__ModuleLoader__.load({
         'aria-pressed': active ? 'true' : 'false',
         disabled,
         onClick,
-        style: { ...S.option, ...(active ? S.optionActive : {}), opacity: disabled ? 0.6 : 1 },
+        style: { ...S.option, ...(active ? S.optionActive : S.optionInactive), opacity: disabled ? 0.6 : 1 },
       },
       h('div', { style: S.optionTitle }, active ? title + ' ✓' : title),
       h('div', { style: S.optionSub }, sub))
