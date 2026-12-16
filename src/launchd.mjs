@@ -52,11 +52,10 @@ ${env ? `\t<key>EnvironmentVariables</key>\n\t<dict>\n${env}\n\t</dict>\n` : ""}
  * @param {ReturnType<import('./paths.mjs').makeLayout>} layout
  * @param {{version?:string}} [options]
  */
-export function writeLaunchDaemonPlist(layout, { version = "" } = {}) {
+export function writeLaunchDaemonPlist(layout, { version = "", nodePath = layout.nodeBinary } = {}) {
 	fs.mkdirSync(layout.launchdDir, { recursive: true, mode: 0o755 });
 	fs.mkdirSync(path.dirname(layout.daemonLog), { recursive: true, mode: 0o755 });
 	const cliPath = path.join(layout.appDir, "bin", "siriaiultra.mjs");
-	const nodePath = fs.realpathSync(process.execPath);
 	const plist = renderLaunchDaemonPlist({
 		nodePath,
 		cliPath,

@@ -21,6 +21,8 @@ export function makeLayout(root = SYSTEM_ROOT, { hostsFile = "/etc/hosts", launc
 	return {
 		root,
 		appDir: path.join(root, "app"),
+		runtimeDir: path.join(root, "app", "runtime"),
+		nodeBinary: path.join(root, "app", "runtime", "node"),
 		varDir: path.join(root, "var"),
 		storeDir: path.join(root, "var", "store"),
 		certDir: path.join(root, "var", "certs"),

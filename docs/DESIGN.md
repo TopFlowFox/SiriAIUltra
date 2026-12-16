@@ -95,12 +95,14 @@ redirect；原 Surge 的 `policy` 字段被忽略（见 README 的边界）。�
 1. 检查 hosts 里是否有指向别处的千问主机映射；有冲突则拒绝安装。
 2. 停掉旧服务；等待 443 空出来，防止 launchd `KeepAlive` 重启风暴。
 3. 首次安装把 `/etc/hosts` 原样保存到 `var/hosts.original`；重复安装不覆盖。
-4. 复制运行时副本到 `/Library/Application Support/SiriAIUltra/app`，之后
-   LaunchDaemon 和 `/usr/local/bin/siriaiultra` 只依赖这个副本。
+4. 复制运行时副本到 `/Library/Application Support/SiriAIUltra/app`，并把当前
+   正在运行安装脚本的 Node 可执行文件复制到 `app/runtime/node`。之后 LaunchDaemon
+   用这个 Node 启动，`/usr/local/bin/siriaiultra` 也是一个用该 Node 启动
+   `app/bin/siriaiultra.mjs` 的最小 sh 启动器；两者都不再依赖系统 PATH 里的 Node。
 5. 移除旧 CA 信任/条目，生成或复用证书，信任新 CA 并用系统安全框架验证。
 6. 写 hosts 托管块并刷新 DNS；写模型设置（如有）；写 LaunchDaemon 并 bootstrap；
    等到 127.0.0.1:443 用 CA 校验通过后才算成功。
-7. 建 CLI 软链接，写 `install.json`。
+7. 写 CLI 启动器，写 `install.json`。
 
 任何一步失败都会自动调用 `restore()` 回滚本次安装（可能影响上一次已安装版本；
 重新安装前请知悉）。
@@ -113,7 +115,8 @@ redirect；原 Surge 的 `policy` 字段被忽略（见 README 的边界）。�
 2. 如果备份存在，并且当前 hosts 正好等于 `applyManagedBlock(原始内容)`，就逐字写回
    原始内容；如果用户后来改过 hosts，则只删掉带标记的托管块，保留其他修改；
 3. 用旧 CA 文件 `remove-trusted-cert -d`，按指纹和 CN 删除系统钥匙串里的本 CA；
-4. 只删指向本项目 app 副本的 `/usr/local/bin/siriaiultra` 软链接；
+4. 只删带 `SiriAIUltra CLI launcher` 标记的 `/usr/local/bin/siriaiultra`
+   启动器，或指向本项目 app 副本的旧版软链接；
 5. 删除 `/Library/Application Support/SiriAIUltra` 整个目录（运行时、证书、状态、
    日志、保存的 API Key）；
 6. 再刷一次 DNS。

@@ -8,6 +8,7 @@ import {
 	addTrust,
 	bootoutService,
 	bootstrapService,
+	bundleNodeRuntime,
 	copyRuntime,
 	findOurSystemCertificates,
 	flushDns,
@@ -58,7 +59,37 @@ export function seedSettings(layout, settings) {
 }
 
 /**
- * 确保 CLI 软链接没有指向别的文件（如果是别的命令，宁可报错也不覆盖）。
+ * 安装副本里的 Node 是自带的：CLI 命令用一个 shell 包装器启动它，这样
+ * 系统里以后没有 Node 也能执行 `siriaiultra status` / `restore`。
+ * @param {ReturnType<import('./paths.mjs').makeLayout>} layout
+ */
+const CLI_LAUNCHER_MARKER = "SiriAIUltra CLI launcher";
+
+const shellQuote = value => `'${String(value).replaceAll("'", "'\\''")}'`;
+
+/** @param {ReturnType<import('./paths.mjs').makeLayout>} layout */
+export function renderCliLauncher(layout) {
+	const cliPath = path.join(layout.appDir, "bin", "siriaiultra.mjs");
+	return [
+		"#!/bin/sh",
+		`# ${CLI_LAUNCHER_MARKER}. Managed by SiriAIUltra install/restore.`,
+		`exec ${shellQuote(layout.nodeBinary)} ${shellQuote(cliPath)} "$@"`,
+		"",
+	].join("\n");
+}
+
+/** @param {string} file */
+function isOurCliLauncher(file) {
+	try {
+		return fs.readFileSync(file, "utf8").includes(CLI_LAUNCHER_MARKER);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * 写入 `/usr/local/bin/siriaiultra` 启动器。若已经有旧版软链接（指向 app
+ * 副本），把它替换成新启动器；若那个位置属于别的程序，宁可报错也不覆盖。
  * @param {ReturnType<import('./paths.mjs').makeLayout>} layout
  */
 function ensureCliLink(layout) {
@@ -73,23 +104,35 @@ function ensureCliLink(layout) {
 	if (stat) {
 		if (stat.isSymbolicLink()) {
 			const current = path.resolve(path.dirname(layout.cliLink), fs.readlinkSync(layout.cliLink));
-			if (current === path.resolve(target)) return;
-			if (current === path.join(layout.appDir, "bin", "siriaiultra.mjs")) return;
-			throw new Error(`${layout.cliLink} 已指向其他位置：${fs.readlinkSync(layout.cliLink)}`);
+			if (current === path.resolve(target)) {
+				// 旧版安装留下的软链接。下面用 rename 把链接本身换成启动器。
+			} else {
+				throw new Error(`${layout.cliLink} 已指向其他位置：${fs.readlinkSync(layout.cliLink)}`);
+			}
+		} else if (stat.isFile() && isOurCliLauncher(layout.cliLink)) {
+			// 重复安装：替换成最新路径。
+		} else {
+			throw new Error(`${layout.cliLink} 已存在，且不是 SiriAIUltra 创建的命令`);
 		}
-		throw new Error(`${layout.cliLink} 已存在，且不是 SiriAIUltra 创建的符号链接`);
 	}
-	fs.symlinkSync(target, layout.cliLink);
+	const temp = `${layout.cliLink}.tmp-${process.pid}`;
+	fs.writeFileSync(temp, renderCliLauncher(layout), { mode: 0o755 });
+	fs.chmodSync(temp, 0o755);
+	fs.renameSync(temp, layout.cliLink);
 }
 
 /** @param {ReturnType<import('./paths.mjs').makeLayout>} layout */
 export function removeCliLink(layout) {
 	try {
 		const stat = fs.lstatSync(layout.cliLink);
-		if (!stat.isSymbolicLink()) return false;
-		const current = path.resolve(path.dirname(layout.cliLink), fs.readlinkSync(layout.cliLink));
-		const target = path.join(layout.appDir, "bin", "siriaiultra.mjs");
-		if (current === target) {
+		if (stat.isSymbolicLink()) {
+			const current = path.resolve(path.dirname(layout.cliLink), fs.readlinkSync(layout.cliLink));
+			const target = path.join(layout.appDir, "bin", "siriaiultra.mjs");
+			if (current === path.resolve(target)) {
+				fs.unlinkSync(layout.cliLink);
+				return true;
+			}
+		} else if (stat.isFile() && isOurCliLauncher(layout.cliLink)) {
 			fs.unlinkSync(layout.cliLink);
 			return true;
 		}
@@ -158,6 +201,7 @@ export async function install({ layout, sourceRoot, sourceBundleDir, settings = 
 
 		// 安装运行时副本。之后 daemon 和 /usr/local/bin/siriaiultra 都只依赖它。
 		copyRuntime(sourceRoot, layout.appDir);
+		bundleNodeRuntime(process.execPath, layout.nodeBinary);
 		if (!fs.existsSync(path.join(sourceBundleDir, "SiriLLM.request.js"))) throw new Error(`找不到第三方构建产物：${sourceBundleDir}`);
 		const installedBundle = path.join(layout.appDir, "第三方源码", "siri-llm", "dist", "SiriLLM.request.js");
 		if (!fs.existsSync(installedBundle)) throw new Error("运行时副本缺少 siri-llm 的构建产物");
@@ -206,7 +250,7 @@ export async function install({ layout, sourceRoot, sourceBundleDir, settings = 
 			caSha1: certs.caSha1,
 			serverSha1: certs.serverSha1,
 			caCommonName: "SiriAIUltra Local CA",
-			nodePath: process.execPath,
+			nodePath: layout.nodeBinary,
 			launchdPlist: layout.launchdPlist,
 			cliLink: layout.cliLink,
 			daemonLog: layout.daemonLog,

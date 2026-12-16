@@ -22,7 +22,10 @@
 ## 系统要求
 
 - macOS 27.3 或更新版本，并且系统里的 Siri 已经接入千问（国行 Apple 智能）。
-- Node.js 20.3 或更新版本（这台 Mac 目前是 `/usr/local/bin/node`，24.14.0）。
+- Node.js 20.3 或更新版本（**只在从源码安装时需要**；这台 Mac 目前是
+  `/usr/local/bin/node`，24.14.0）。`install` 会把当前 Node 可执行文件复制进
+  安装副本的 `runtime/node`；安装完成后的 LaunchDaemon 和 `siriaiultra` 命令
+  都不再依赖系统 Node，可以从 PATH 里移除 Node 而不影响已安装的版本。
 - 管理员密码：安装要写 `/etc/hosts`、系统钥匙串、`/Library/LaunchDaemons`。
 - 你自己的模型 API Key，或者可访问的 OpenAI 兼容服务。`siri-llm` 原有的供应商配置都可用。
 
@@ -52,6 +55,26 @@ node bin/siriaiultra.mjs install
 或者运行 `siriaiultra open`。因为 `/etc/hosts` 已经被接管，这个地址会跳到本机的
 设置面板。在「模型」页选择服务商、填 API Key、点「测试连接」并保存即可。
 之后对 Siri 说「问千问……」，它会用你配置的模型回答。
+
+### Node 是 Mac 自带的吗？
+
+不是。macOS 不自带 Node.js。这台 Mac 上的 `/usr/local/bin/node` 是官方
+`org.nodejs.node.pkg` 安装的 v24.14.0，可以这样确认：
+
+```bash
+pkgutil --file-info /usr/local/bin/node
+# pkgid: org.nodejs.node.pkg
+# pkg-version: v24.14.0
+```
+
+因此在这台已经装过 Node 的 Mac 上，不需要再做任何 Node 安装操作；双击
+`一键安装.command` 会复制这份 Node 运行时到安装副本。安装完成后即使把全局
+Node 卸掉，`siriaiultra status` / `logs` / `restore` 和开机服务仍能通过
+install 自带的 `runtime/node` 运行。
+
+如果要在另一台**从未装过 Node** 的 Mac 上做到不开终端、不装 Node，还需要把一份
+Node 运行时预先打进项目（或另做一个自带运行时的安装包）；当前仓库没有提交
+229 MB 的 Node 二进制。这台 Mac 不受影响。
 
 也可以在安装时直接写入一组配置：
 
@@ -100,8 +123,8 @@ node bin/siriaiultra.mjs restore
 | `/etc/hosts` | 一段带 `>>> SiriAIUltra managed block >>>` 标记的三主机映射 | 恢复安装前备份；备份不可用时只移除标记块 |
 | 系统钥匙串 | `SiriAIUltra Local CA` 与它的 SSL 信任设置 | 按 SHA-1 指纹和 Common Name 移除 |
 | `/Library/LaunchDaemons/com.neartop.siriaiultra.plist` | 开机自启的 root daemon | 卸载并删除 plist |
-| `/Library/Application Support/SiriAIUltra/` | 运行时副本、证书、设置、会话、日志 | 整个删除 |
-| `/usr/local/bin/siriaiultra` | 指向运行时副本的 CLI 软链接 | 只删除指向本项目的软链接 |
+| `/Library/Application Support/SiriAIUltra/` | 运行时副本、自带的 `runtime/node`、证书、设置、会话、日志 | 整个删除 |
+| `/usr/local/bin/siriaiultra` | 启动运行时副本里 Node 的 CLI 启动器 | 只删除带 SiriAIUltra 标记的启动器 |
 
 不改 `networksetup`、系统代理、PAC、VPN 或 Network Extension。
 
@@ -231,7 +254,7 @@ HTTPS 请求直接打到已安装服务的。
 ## 目录
 
 ```text
-bin/siriaiultra.mjs       CLI 入口
+bin/siriaiultra.mjs       CLI 入口（安装后由自带 Node 的 shell 启动器拉起）
 src/                      host、证书、hosts、runtime、launchd、安装/还原
 scripts/dev-mock-model.mjs  本地假模型（联调用，不花钱）
 test/                     自动化测试（假模型上游 + 临时 CA + 随机端口）

@@ -27,6 +27,33 @@ export function run(command, args, { allowFailure = false, quiet = false, timeou
 
 export const isRoot = () => process.getuid?.() === 0;
 
+/**
+ * 把当前运行安装脚本的 Node 可执行文件复制进安装副本。
+ *
+ * Mac 不自带 Node；这台 Mac 上的 Node 是官网 pkg 安装的。安装时复制一份，
+ * 之后 LaunchDaemon 和 siriaiultra 命令都不再依赖系统的 Node。
+ * 在 APFS 上优先用 clonefile，空间和耗时都很小；不支持时自动退回普通复制。
+ * @param {string} sourceNode
+ * @param {string} dest
+ */
+export function bundleNodeRuntime(sourceNode, dest) {
+	const source = fs.realpathSync(sourceNode);
+	const target = path.resolve(dest);
+	if (source === target) return target;
+	fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o755 });
+	const temp = `${target}.tmp-${process.pid}`;
+	fs.rmSync(temp, { force: true });
+	const cloneMode = fs.constants.COPYFILE_FICLONE ?? 0;
+	try {
+		fs.copyFileSync(source, temp, cloneMode);
+	} catch {
+		fs.copyFileSync(source, temp);
+	}
+	fs.chmodSync(temp, 0o755);
+	fs.renameSync(temp, target);
+	return target;
+}
+
 /** @param {number} ms */
 export const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 

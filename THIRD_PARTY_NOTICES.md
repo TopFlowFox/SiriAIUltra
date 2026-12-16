@@ -27,3 +27,16 @@ snapshot are:
 
 The host compatibility layer in `src/` is original to SiriAIUltra and is
 released under the project's MIT license.
+
+## Node.js runtime copy
+
+macOS does not ship Node.js. On the machine where SiriAIUltra is installed
+from this checkout, `install` copies the currently running Node.js executable
+(this Mac: Node.js v24.14.0, installed by the official `org.nodejs.node.pkg`
+package) into the installed app at `runtime/node`. After that, the
+LaunchDaemon and `/usr/local/bin/siriaiultra` use the copy, not the system
+Node installation.
+
+Node.js is distributed under the MIT license and includes third-party
+components. See <https://github.com/nodejs/node/blob/v24.14.0/LICENSE> for
+the complete license text of the runtime version used here.
