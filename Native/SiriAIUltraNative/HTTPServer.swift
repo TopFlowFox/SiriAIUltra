@@ -11,6 +11,15 @@ private let retentionPanelScript = #"""
   if (!app) return;
   var token = new URLSearchParams(location.search).get("t") || "";
   var lastKeep = null;
+  var TEXT = {"en": {"返回的内容看不懂。": "Couldn't read the response.", "连不上本机服务。": "Can't reach the local service.", "已开启：卸载时保留，重装后自动恢复": "On: kept on uninstall, restored after reinstalling", "已关闭：卸载时删除，重装后不会恢复": "Off: deleted on uninstall, not restored after reinstalling", "正在读取…": "Reading…", "读取失败：": "Failed to load: ", "请重新打开设置面板": "Reopen the settings panel.", "卸载后保留设置与密钥": "Keep settings and keys after uninstalling", "只保存在这台 Mac": "Stored only on this Mac", "重装后自动恢复模型设置和 API 密钥": "Restore model settings and API keys automatically after reinstalling", "卸载后保留模型设置和 API 密钥": "Keep model settings and API keys after uninstalling", "开启后，卸载时会把 SiriAIUltraSettings 复制到仅 root 可读的本机文件，重新安装会自动恢复。\n关闭后，卸载会删除它，重装不会恢复。\n这份保留文件只保存在本机，不会上传到网络或同步到其他设备。": "On: uninstalling copies SiriAIUltraSettings to a local file readable only by root, and reinstalling restores it automatically.\nOff: uninstalling deletes it and reinstalling won't restore it.\nThis backup stays only on this Mac and is never uploaded or synced.", "保存失败：": "Failed to save: ", "设置": "Settings"}, "ja": {"返回的内容看不懂。": "応答を読み取れませんでした。", "连不上本机服务。": "ローカルサービスに接続できません。", "已开启：卸载时保留，重装后自动恢复": "オン：アンインストール時に保持し、再インストール後に自動で復元します", "已关闭：卸载时删除，重装后不会恢复": "オフ：アンインストール時に削除し、再インストールしても復元しません", "正在读取…": "読み込み中…", "读取失败：": "読み込みに失敗しました：", "请重新打开设置面板": "設定パネルを開き直してください。", "卸载后保留设置与密钥": "アンインストール後も設定とキーを保持", "只保存在这台 Mac": "この Mac にだけ保存", "重装后自动恢复模型设置和 API 密钥": "再インストール後にモデル設定と API キーを自動復元", "卸载后保留模型设置和 API 密钥": "アンインストール後もモデル設定と API キーを保持", "开启后，卸载时会把 SiriAIUltraSettings 复制到仅 root 可读的本机文件，重新安装会自动恢复。\n关闭后，卸载会删除它，重装不会恢复。\n这份保留文件只保存在本机，不会上传到网络或同步到其他设备。": "オン：アンインストール時に SiriAIUltraSettings を root だけが読めるローカルファイルへコピーし、再インストールすると自動で復元します。\nオフ：アンインストール時に削除され、再インストールしても復元されません。\nこの保管ファイルはこの Mac にだけあり、ネットワークへ送信したり他の端末と同期したりしません。", "保存失败：": "保存に失敗しました：", "设置": "設定"}, "ko": {"返回的内容看不懂。": "응답을 읽을 수 없습니다.", "连不上本机服务。": "로컬 서비스에 연결할 수 없습니다.", "已开启：卸载时保留，重装后自动恢复": "켜짐: 제거할 때 보관하고 다시 설치하면 자동으로 복원합니다", "已关闭：卸载时删除，重装后不会恢复": "꺼짐: 제거할 때 삭제되며 다시 설치해도 복원되지 않습니다", "正在读取…": "읽는 중…", "读取失败：": "불러오기 실패: ", "请重新打开设置面板": "설정 패널을 다시 여세요.", "卸载后保留设置与密钥": "제거 후에도 설정과 키 보관", "只保存在这台 Mac": "이 Mac에만 저장", "重装后自动恢复模型设置和 API 密钥": "다시 설치하면 모델 설정과 API 키 자동 복원", "卸载后保留模型设置和 API 密钥": "제거 후에도 모델 설정과 API 키 보관", "开启后，卸载时会把 SiriAIUltraSettings 复制到仅 root 可读的本机文件，重新安装会自动恢复。\n关闭后，卸载会删除它，重装不会恢复。\n这份保留文件只保存在本机，不会上传到网络或同步到其他设备。": "켜짐: 제거할 때 SiriAIUltraSettings를 root만 읽을 수 있는 로컬 파일로 복사하며, 다시 설치하면 자동으로 복원됩니다.\n꺼짐: 제거할 때 삭제되며 다시 설치해도 복원되지 않습니다.\n이 보관 파일은 이 Mac에만 있으며 네트워크로 업로드하거나 다른 기기와 동기화하지 않습니다.", "保存失败：": "저장 실패: ", "设置": "설정"}};
+  function lang() {
+    var code = String((document.documentElement || {}).lang || "zh").toLowerCase().split("-")[0];
+    return code === "en" || code === "ja" || code === "ko" ? code : "zh";
+  }
+  function t(text) {
+    var table = TEXT[lang()] || {};
+    return table[text] || text;
+  }
   var scheduled = false;
 
   function el(tag, className, text) {
@@ -29,28 +38,28 @@ private let retentionPanelScript = #"""
         headers: { "Content-Type": "application/json", "X-Siri-Token": token },
         body: JSON.stringify(keep === null ? {} : { keep: keep })
       });
-      var data = await response.json().catch(function () { return { ok: false, error: "返回的内容看不懂。" }; });
+      var data = await response.json().catch(function () { return { ok: false, error: t("返回的内容看不懂。") }; });
       return data;
     } catch (error) {
-      return { ok: false, error: "连不上本机服务。" };
+      return { ok: false, error: t("连不上本机服务。") };
     }
   }
 
   function showState(ui, keep) {
     ui.checkbox.checked = keep;
-    ui.status.textContent = keep ? "已开启：卸载时保留，重装后自动恢复" : "已关闭：卸载时删除，重装后不会恢复";
+    ui.status.textContent = keep ? t("已开启：卸载时保留，重装后自动恢复") : t("已关闭：卸载时删除，重装后不会恢复");
   }
 
   async function initialLoad(ui) {
     ui.checkbox.disabled = true;
-    ui.status.textContent = "正在读取…";
+    ui.status.textContent = t("正在读取…");
     var data = await request(null);
     if (data.ok) {
       lastKeep = Boolean(data.keep);
       showState(ui, lastKeep);
       ui.checkbox.disabled = false;
     } else {
-      ui.status.textContent = "读取失败：" + (data.error || "请重新打开设置面板");
+      ui.status.textContent = t("读取失败：") + (data.error || t("请重新打开设置面板"));
     }
   }
 
@@ -59,8 +68,8 @@ private let retentionPanelScript = #"""
     card.id = "siriaiultra-retention-card";
     var head = el("div", "card-head", undefined);
     var heading = el("div", "grow", undefined);
-    heading.appendChild(el("h2", undefined, "卸载后保留设置与密钥"));
-    heading.appendChild(el("p", "hint", "只保存在这台 Mac"));
+    heading.appendChild(el("h2", undefined, t("卸载后保留设置与密钥")));
+    heading.appendChild(el("p", "hint", t("只保存在这台 Mac")));
     head.appendChild(heading);
     card.appendChild(head);
 
@@ -69,8 +78,8 @@ private let retentionPanelScript = #"""
     row.className = "row";
     row.htmlFor = "siriaiultra-retention-checkbox";
     var grow = el("div", "grow", undefined);
-    grow.appendChild(el("div", undefined, "重装后自动恢复模型设置和 API 密钥"));
-    var status = el("div", "hint", "正在读取…");
+    grow.appendChild(el("div", undefined, t("重装后自动恢复模型设置和 API 密钥")));
+    var status = el("div", "hint", t("正在读取…"));
     status.id = "siriaiultra-retention-status";
     grow.appendChild(status);
     row.appendChild(grow);
@@ -78,12 +87,12 @@ private let retentionPanelScript = #"""
     checkbox.type = "checkbox";
     checkbox.id = "siriaiultra-retention-checkbox";
     checkbox.setAttribute("role", "switch");
-    checkbox.setAttribute("aria-label", "卸载后保留模型设置和 API 密钥");
+    checkbox.setAttribute("aria-label", t("卸载后保留模型设置和 API 密钥"));
     checkbox.disabled = true;
     row.appendChild(checkbox);
     list.appendChild(row);
     card.appendChild(list);
-    card.appendChild(el("p", "foot", "开启后，卸载时会把 SiriAIUltraSettings 复制到仅 root 可读的本机文件，重新安装会自动恢复。\n关闭后，卸载会删除它，重装不会恢复。\n这份保留文件只保存在本机，不会上传到网络或同步到其他设备。"));
+    card.appendChild(el("p", "foot", t("开启后，卸载时会把 SiriAIUltraSettings 复制到仅 root 可读的本机文件，重新安装会自动恢复。\n关闭后，卸载会删除它，重装不会恢复。\n这份保留文件只保存在本机，不会上传到网络或同步到其他设备。")));
 
     checkbox.addEventListener("change", async function () {
       var want = checkbox.checked;
@@ -94,7 +103,7 @@ private let retentionPanelScript = #"""
         showState(ui, lastKeep);
       } else {
         checkbox.checked = lastKeep === null ? !want : lastKeep;
-        status.textContent = "保存失败：" + (data.error || "请重新打开设置面板");
+        status.textContent = t("保存失败：") + (data.error || t("请重新打开设置面板"));
       }
       checkbox.disabled = false;
     });
@@ -108,7 +117,7 @@ private let retentionPanelScript = #"""
     if (document.getElementById("siriaiultra-retention-card")) return;
     var title = document.querySelector("#app .page-title");
     var page = document.querySelector("#app .page");
-    if (!title || !page || title.textContent !== "设置") return;
+    if (!title || !page || title.textContent !== t("设置")) return;
     page.appendChild(buildCard());
   }
 

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SiriAIUltra 브리지",
+    "description": "Siri 질문을 하나의 고정 DeepSeek Harness 세션으로 보내고 Harness의 최종 답장을 Siri로 돌려줍니다."
+  }
+}

@@ -22,6 +22,12 @@
 
 项目里的品牌字样、界面标题、存储键和协议脚本文件名统一为 **SiriAIUltra**。旧品牌前缀的本地存储键会在第一次读取时自动迁移成新前缀，旧 JS 资源会在安装时清掉。上游目录 `第三方源码/siri-llm/`、其中的 README 里的上游项目名和拦截路径 `/siri-llm/` 保留原样，它们是上游包的路径，不是界面品牌。
 
+## 界面语言
+
+控制面板和 DeepSeek Harness 设置里的「SiriAIUltra」页都支持简体中文、English、日本語、한국어。默认跟随系统语言（`navigator.languages`），也可以在界面语言下拉里手动选择。控制面板的入口在「设置 → 通用」，选择保存在浏览器的 `SiriAIUltraLang`；DSH 页的下拉在标题下面，选择保存在 `siriaiultra-language`。
+
+控制面板翻译在 `src/web-i18n.mjs`，由 `web-page.mjs` 随启动数据传进页面；界面里动态拼出来的成功次数、耗时等也会跟着翻。控制面板里的「卸载后保留设置与密钥」卡片（Swift 注入）也会读取当前界面语言。
+
 ## 系统要求
 
 - macOS 27.3 或更新版本，且系统 Siri 已接入千问、Apple Intelligence 的 Siri AI 已启用。
@@ -249,7 +255,8 @@ open Native/SiriAIUltraNative.xcodeproj
 - DeepSeek Harness 桥接：在本机 DSH `0.3.0-rc.2` 安装 `siriaiultra-dsh-bridge 0.1.0` 并启用，`GET /api/siriaiultra/status` 返回 200；连续两次 `POST /api/siriaiultra/v1/chat/completions` 使用同一个 session id，第二次答出了第一次让它回复的那句话。实际发与 Siri 同构的 `POST https://prod-yabuli.qianwen.com/v1/sessions/siri-harness-e2e/responses` 返回 200，SSE 最终内容为「桥接测试成功。」，daemon.log 有 `[harness] 使用 DeepSeek Harness 会话 …`。请求前后 `SiriAIUltraSettings` 的 Provider 仍是 relay、RelayURL/RelayModel 没有被覆盖成 loopback/harness。
 - DSH 设置页：在 DSH Desktop 的设置侧栏实际点开「SiriAIUltra」页，显示桥接在线、固定会话已建立、后端按钮；点「SiriAIUltra 自有模型」后页面值切到 selected、`backend` 文件变为 `direct`，此时 Siri 同构请求日志只出现 `[local] request …siri-direct-e2e…` 并回答了「直连通」；切回 DeepSeek Harness 后 `backend` 为 `harness`，请求日志出现 `[harness] 使用…同一个 session…` 并回答「切回成功。」。设置页里的「打开 SiriAIUltra 控制面板 ↗」点击后 Safari 打开了「SiriAIUltra」控制面板。测试结束后后端恢复为 `harness`。
 - 实测把整个托管块从 `/etc/hosts` 删掉并追加外部模拟条目：守护进程约两秒内补回托管块，外部条目完整保留。
-- 品牌重命名：全仓库文字检索旧品牌名（包括中文界面名）为 0；上游 5 个 JS bundle 文件改名为 `SiriAIUltra.*.js` 并重建，627 项上游测试 623 通过/0 失败/4 跳过。升级安装时 4 个旧前缀的 store 键被自动迁移成新键（有安装日志），`api/state` 仍能读到已保存的 4 项设置和 4 段聊天记录；一次 Siri 同构 HTTPS 请求返回 200、内容为「改名成功。」。
+- 品牌重命名：全仓库文字检索旧品牌名（包括中文界面名）为 0；上游 5 个 JS bundle 文件改名为 `SiriAIUltra.*.js` 并重建，629 项上游测试 625 通过/0 失败/4 跳过。升级安装时 4 个旧前缀的 store 键被自动迁移成新键（有安装日志），`api/state` 仍能读到已保存的 4 项设置和 4 段聊天记录；一次 Siri 同构 HTTPS 请求返回 200、内容为「改名成功。」。
+- 界面本地化：在 Safari 的控制面板里用界面语言下拉实际切过 English、日本語、한국어，再切回「跟随系统」；导航、设置字段、Swift 注入的保留设置卡片和动态统计文案都随之切换，刷新后仍保留所选语言。DSH 桌面版的「SiriAIUltra」设置页在真实窗口里依次切到 English、日本語、한국어、再切回「跟随系统」，下拉和页面文案即时更新。新增 2 项界面语言测试（默认跟系统与显式选择、写入 `localStorage` 后重开保持）。
 
 未验证的最后一环：这台 Mac 的「Siri AI.app」当前显示“Siri AI 不可用。请打开设置检查状态”，所以真实 Siri 语音/界面触发无法实测；上面是协议级验证。只要在系统设置里把 Siri AI 启用，直接对 Siri 说「问千问……」即可。
 

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SiriAIUltra ブリッジ",
+    "description": "Siri の質問を固定の DeepSeek Harness セッションに送り、Harness の最終応答を Siri に返します。"
+  }
+}
