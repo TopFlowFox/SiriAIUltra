@@ -100,6 +100,16 @@ siriaiultra restore
 | `/Library/Application Support/SiriAIUltra/` | 二进制、协议资源、证书、store、日志 | 整个删除 |
 | `/usr/local/bin/siriaiultra` | 一个调用原生可执行文件的 sh 启动器 | 只删带本项目标记的启动器 |
 
+## 和其他改 hosts 的 App 一起用
+
+守护进程里有 `HostsGuard`：每秒检查一次 `/etc/hosts`。发现托管块被删掉、缺行或被改写时，连续两次确认后会把它重新并回当前 hosts，并刷新 DNS。其他 App 写的条目会保留，不会被覆盖。
+
+所以其他 App 可以照常修改 hosts，包括整份重写：只要它不把 `prod-yabuli.qianwen.com`、`oauth2-open.qianwen.com`、`yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com` 这三个域名映射到别的 IP，托管块会在约两秒内自动补回来，SiriAIUltra 不用重装。
+
+两个边界：如果另一个工具也给这三个域名写别的 IP，重复映射会互相打架，这种情况需要改用本地 DNS 方案；如果另一个 hosts 管理器也监视文件、每次被改就立刻改回去，可能形成抢写循环。普通 hosts 切换、开发工具、hosts 管理器的单次修改不受影响。
+
+`siriaiultra restore` 会先停掉守护进程再处理 hosts，所以自愈机制不会把已还原的托管块加回来。
+
 ## 原生 Swift 结构
 
 ```text
@@ -145,6 +155,7 @@ Native/
 - `ensureAdminOrReexec` 通过 `execv("/usr/bin/sudo", ...)` 把当前进程替换为 sudo，保持终端 TTY，密码不回显；之前用 `Process` 套 sudo 会导致终端输入状态异常，已弃用。
 - 系统 DNS 的普通查询可能拒绝（本机测试时出现过），透传用 `dig @223.5.5.5/223.6.6.6/119.29.29.29/8.8.8.8` 查询公网 A 记录，再按真实 IP 建 TLS 连接并设置真实 SNI，避免 `/etc/hosts` 回环。
 - DNS 缓存刷新用 `dscacheutil -flushcache` + `killall -9 mDNSResponder`；macOS 27.3 上只发 HUP 不保证 hosts 删除生效。
+- `HostsGuard` 自愈：其他 App 整份重写 hosts 删掉托管块后，约两秒内自动合并补回；其他条目保留。
 
 ## 构建
 
@@ -181,6 +192,7 @@ open Native/SiriAIUltraNative.xcodeproj
   - 账号接口 `/gateway/oauth2/me`
   - 未命中路径透传（结果与 `curl --resolve` 直连真实上游一致）
 - 执行原生 `restore` 并授权系统证书信任后，hosts、plist、app、CLI、证书信任全部清除，DNS 立即回到公网解析。
+- 实测把整个托管块从 `/etc/hosts` 删掉并追加外部模拟条目：守护进程约两秒内补回托管块，外部条目完整保留。
 
 未验证的最后一环：这台 Mac 的「Siri AI.app」当前显示“Siri AI 不可用。请打开设置检查状态”，所以真实 Siri 语音/界面触发无法实测；上面是协议级验证。只要在系统设置里把 Siri AI 启用，直接对 Siri 说「问千问……」即可。
 

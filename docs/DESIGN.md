@@ -81,6 +81,18 @@ siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键�
 `restore` 依次停服务、删 plist、恢复 hosts、删信任/证书、删 CLI、删整个 root，
 并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已不存在。
 
+## hosts 自愈
+
+`HostsGuard` 在 daemon 里用一个 1 秒周期的 `DispatchSourceTimer` 读
+`/etc/hosts`。`managedHostsBlockIsComplete` 会检查托管块是否恰好一份、起止
+标记齐全，以及三行 `127.0.0.1 <host>` 是否都在。连续两次检查不完整后，用
+`applyManagedHostsBlock` 在当前内容上重新拼接我们的块（其他 App 的条目保留），
+原地写入并刷新 DNS。写入保留原文件的属主/权限；自己的写入不会再触发补写。
+
+它只处理“块被覆盖/删掉/被改写”的情况，不能调和“另一个 App 也把这三个域名
+映射到别处”的域名级冲突。`restore` 先 bootout 服务再动 hosts，不会抢回被
+还原掉的块。
+
 ## 一键还原与初始状态
 
 - hosts 原文件备份在 `var/hosts.original`；正常情况下还原是逐字节恢复。

@@ -289,6 +289,8 @@ final class SiriAIUltraDaemon {
 			}
 			listener.start(queue: queue)
 		}
+		let hostsGuard = HostsGuard(layout: service.layout)
+		hostsGuard.start()
 		// 保持服务运行；SIGTERM 由系统默认终止进程。
 		while true {
 			try? await Task.sleep(nanoseconds: 3_600_000_000_000)
