@@ -7,7 +7,7 @@ SiriAIUltra \(Const.version)（Swift 原生版）
 
 用法：
   SiriAIUltraNative install [选项]
-      --resources <dir>      siri-llm dist 目录（默认向上/向下找 第三方源码/siri-llm/dist）
+      --resources <dir>      siri-llm 运行时目录（默认找项目的 runtime）
       --no-open              安装成功后不自动打开控制面板
       --provider <grok|claude|openai|gemini|deepseek|relay>
       --api-key <key>        配合 --provider；relay 时写 RelayKey

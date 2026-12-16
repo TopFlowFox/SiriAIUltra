@@ -54,7 +54,7 @@ cd SiriAIUltra
 
 ```bash
 ./Native/bin/SiriAIUltraNative install \
-  --resources ./第三方源码/siri-llm/dist
+  --resources ./runtime
 ```
 
 安装后会打开：
@@ -83,12 +83,12 @@ cd SiriAIUltra
 
 ```bash
 ./Native/bin/SiriAIUltraNative install \
-  --resources ./第三方源码/siri-llm/dist \
+  --resources ./runtime \
   --provider deepseek --api-key "$DEEPSEEK_API_KEY"
 
 # 自定义 OpenAI 兼容中转
 ./Native/bin/SiriAIUltraNative install \
-  --resources ./第三方源码/siri-llm/dist \
+  --resources ./runtime \
   --provider relay --base-url 'http://127.0.0.1:11434/v1' \
   --model qwen3 --api-key ''
 ```
@@ -158,7 +158,7 @@ Harness 模式下：
 
 > 这是 iOS 上的另一条使用路径（需要代理工具的 MITM 和证书信任）。只使用 Mac 原生版时不需要安装这四个文件。
 
-更详细的参数说明见 [`第三方源码/siri-llm/docs/USAGE.md`](第三方源码/siri-llm/docs/USAGE.md)。
+更多上游参数说明见 [siri-llm 的使用说明](<https://github.com/githubdulong/Script/blob/master/BabyBackup/siri-llm/docs/USAGE.md>)。
 
 ## 安装改动了什么
 
@@ -194,12 +194,9 @@ SiriAIUltra/
 │   ├── project.yml                     XcodeGen 工程描述
 │   └── bin/SiriAIUltraNative           已构建的 universal Release
 ├── dsh-plugin/                         DeepSeek Harness 插件（Host + 设置页）
-├── 第三方源码/siri-llm/                vendored 的 siri-llm 协议代码
-│   ├── src/                            JS 逻辑与网页控制面板源码
-│   ├── dist/                           构建后的 JS bundle（安装器使用）
-│   ├── test/                           Node 测试
-│   ├── Siri.LLM.*                     四个 iOS 代理工具插件
-│   └── docs/                           上游使用说明与开发说明
+├── runtime/                            构建后的 JS 运行时（安装器使用）
+├── mobile/                             四个 iOS 代理工具插件
+├── licenses/siri-llm/                  上游许可证与第三方声明
 ├── docs/DESIGN.md                      设计与实现说明
 ├── scripts/build-native.sh             构建 Release 并复制到 Native/bin
 ├── 一键管理.command                     交互式安装／卸载入口
@@ -208,26 +205,23 @@ SiriAIUltra/
 └── LICENSE
 ```
 
-`Native/` 的 Swift 宿主处理网络、安全、系统集成和文件存储；`第三方源码/siri-llm/` 里的 JS 在 macOS 自带的 JavaScriptCore 中运行，负责模型调用、SSE、供应商适配和设置面板。修改 JS 源码后要重新生成 `dist/`，不要直接改构建产物。
+`Native/` 的 Swift 宿主处理网络、安全、系统集成和文件存储；`runtime/` 里是预先构建好的 JS，在 macOS 自带的 JavaScriptCore 中运行，负责模型调用、SSE、供应商适配和设置面板。**第三方 siri-llm 源码不在本仓库**，仓库只保留安装所需的编译产物和许可证；不要直接改 `runtime/`。
 
 ## 开发与构建
 
 ### JS 控制面板与协议代码
 
+本仓库不带 siri-llm 的上游源码，只带 `runtime/` 构建产物。日常安装不需要 Node.js。需要修改 JS 时，把上游 `siri-llm` 源码放在仓库外，设好本仓库的版本号，再在源码目录里构建：
+
 ```bash
-cd 第三方源码/siri-llm
 npm ci
 npm test
-```
-
-重新生成网页和四个 iOS 插件（把 `SCRIPT_BASE` 指向你的仓库）：
-
-```bash
-SCRIPT_BASE='https://raw.githubusercontent.com/TopFlowFox/SiriAIUltra/main/%E7%AC%AC%E4%B8%89%E6%96%B9%E6%BA%90%E7%A0%81/siri-llm/dist' \
+SIRIAIULTRA_VERSION="$(cat /路径/SiriAIUltra/VERSION)" \
+SCRIPT_BASE='https://raw.githubusercontent.com/TopFlowFox/SiriAIUltra/main/runtime' \
   npm run build
 ```
 
-`build.mjs` 会同时更新 `dist/SiriAIUltra.*.js` 和 `Siri.LLM.*`。**不要只改 `dist/`**。
+构建后把 `dist/SiriAIUltra.*.js` 放到本仓库的 `runtime/`，把 `Siri.LLM.*` 放到 `mobile/`。四个 `mobile/` 文件的脚本地址指向 `main/runtime/`，所以更新后要重新下载插件才会用到新版脚本。
 
 ### 原生 macOS 宿主
 
