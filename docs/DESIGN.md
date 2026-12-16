@@ -165,6 +165,32 @@ root，并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已
 发送 HTTP/1.1 请求、读取响应、解析状态/头/体（包括 chunked 解码），再回给 Siri。
 透传响应会重新计算 Content-Length。
 
+## 侧边栏「聊天记录」页
+
+上游的 `SiriLLMSessions` 存了追问用的最近对话（最多 6 段、每段 24 条、24k 字，
+约 1 小时过期），但上游设置面板只把请求的元数据（时间、模型、耗时、字数）放在
+「最近请求」里，没有正文。原生版在面板注入的 script 里给侧边栏追加一个
+「聊天记录」按钮，点击导航到 `https://oauth2-open.qianwen.com/siri-llm/history?t=<token>`。
+
+Swift 的 `HTTPService.handle` 在进入 `SiriLLM.web.js` 之前拦截这个路径：
+
+1. 从 URL 查询参数取 `t`，调用与面板 API 同一份 `panelTokenIsValid`
+   （对比 `SiriLLMPanelToken` 存储的 token 与 2 小时时间窗）；错误返回 403。
+2. `ChatHistory.loadPanelChatRecords` 读取
+   `var/store/SiriLLMSessions.dat` 的 JSON：`{会话号: {t, messages:[{role, parts}]}}`。
+3. `ChatHistory.renderChatHistoryPage` 做 HTML 转义后输出独立页面（不加载外部
+   资源、无脚本，history 用 `<details>`），每段按 `t` 倒序，显示「发送」/「回复」
+   和文字；`type:image` 只显示 `[图片]`，不把 base64 塞进 HTML。
+4. 响应头有 `Cache-Control: no-store`、`Referrer-Policy: no-referrer`、CSP
+   `default-src 'none'; style-src 'unsafe-inline'`，不加载外部资源。
+
+页面左上角「← 返回控制面板」回到带同一令牌的 `/siri-llm/?t=...`。导航按钮由
+`historyNavScript` 用 MutationObserver 在 `#app nav.tabs` 重画后补上（与设置页
+开关卡片一样，不改上游 `SiriLLM.web.js` 的产物）。
+
+注意：这不是永久聊天归档，而是现有的本地临时会话；若要长期记录，需要另加
+归档和清理机制。
+
 ## 已验证的路径
 
 - 原生 Xcode 构建（Xcode 自动创建的 scheme，`BuildProject` 通过）。

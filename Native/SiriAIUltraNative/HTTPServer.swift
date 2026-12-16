@@ -121,6 +121,61 @@ private let retentionPanelScript = #"""
 })();
 """#
 
+private let historyNavScript = #"""
+(function () {
+  "use strict";
+  var app = document.getElementById("app");
+  if (!app) return;
+  var token = new URLSearchParams(location.search).get("t") || "";
+  var scheduled = false;
+
+  function ensure() {
+    var nav = document.querySelector("#app nav.tabs");
+    if (!nav || document.getElementById("siriaiultra-history-tab")) return;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "tab";
+    button.id = "siriaiultra-history-tab";
+    button.setAttribute("aria-label", "查看聊天记录");
+
+    var iconSpan = document.createElement("span");
+    iconSpan.className = "ico";
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "22");
+    svg.setAttribute("height", "22");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.8");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("class", "ic");
+    svg.setAttribute("aria-hidden", "true");
+    var bubble = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    bubble.setAttribute("d", "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z");
+    svg.appendChild(bubble);
+    iconSpan.appendChild(svg);
+
+    var label = document.createElement("span");
+    label.className = "tab-label";
+    label.textContent = "聊天记录";
+    button.appendChild(iconSpan);
+    button.appendChild(label);
+    button.addEventListener("click", function () {
+      location.href = "history?t=" + encodeURIComponent(token);
+    });
+    nav.appendChild(button);
+  }
+
+  new MutationObserver(function () {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(function () { scheduled = false; ensure(); }, 0);
+  }).observe(app, { childList: true, subtree: true });
+  ensure();
+})();
+"""#
+
 private func matches(_ pattern: String, _ text: String) -> Bool {
 	return (try? NSRegularExpression(pattern: pattern))?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
 }
@@ -309,9 +364,8 @@ final class HTTPService {
 		}
 	}
 
-	private func panelTokenIsValid(_ request: HTTPRequest) -> Bool {
-		if let site = request.headers["sec-fetch-site"]?.lowercased(), site != "same-origin" { return false }
-		guard let candidate = request.headers["x-siri-token"], !candidate.isEmpty,
+	private func panelTokenIsValid(_ candidate: String?) -> Bool {
+		guard let candidate = candidate, !candidate.isEmpty,
 			  let raw = store.read("SiriLLMPanelToken"),
 			  let data = raw.data(using: .utf8),
 			  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -338,7 +392,7 @@ final class HTTPService {
 		if let site = request.headers["sec-fetch-site"]?.lowercased(), site != "same-origin" {
 			return jsonHTTPResponse(403, ["ok": false, "error": "不允许从别的网页调用。"])
 		}
-		guard panelTokenIsValid(request) else {
+		guard panelTokenIsValid(request.headers["x-siri-token"]) else {
 			return jsonHTTPResponse(401, ["ok": false, "error": "链接已过期，请回到设置里重新打开。"])
 		}
 		if !request.body.isEmpty {
@@ -367,10 +421,21 @@ final class HTTPService {
 		let nonce = String(csp[range.upperBound...].prefix { $0.isHexDigit })
 		guard !nonce.isEmpty, let close = html.range(of: "</body>", options: .backwards) else { return response }
 		var updated = html
-		updated.insert(contentsOf: "<script nonce=\"\(nonce)\">\(retentionPanelScript)</script>\n", at: close.lowerBound)
+		updated.insert(contentsOf: "<script nonce=\"\(nonce)\">\(retentionPanelScript)</script>\n<script nonce=\"\(nonce)\">\(historyNavScript)</script>\n", at: close.lowerBound)
 		var headers = response.headers
 		headers["Content-Length"] = String(updated.utf8.count)
 		return HTTPResponse(status: response.status, headers: headers, body: Data(updated.utf8))
+	}
+
+	private func htmlPageResponse(_ html: String, status: Int = 200) -> HTTPResponse {
+		return HTTPResponse(status: status, headers: [
+			"Content-Type": "text/html; charset=utf-8",
+			"Cache-Control": "no-store",
+			"Referrer-Policy": "no-referrer",
+			"X-Content-Type-Options": "nosniff",
+			"X-Frame-Options": "DENY",
+			"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+		], body: Data(html.utf8))
 	}
 
 	func handle(_ request: HTTPRequest) async -> HTTPResponse {
@@ -402,6 +467,15 @@ final class HTTPService {
 		if host == Const.oauthHost, path == retentionEndpointPath {
 			logInfo("[local] settings-retention")
 			return handleKeyRetentionAPI(request)
+		}
+		if host == Const.oauthHost, path == "/siri-llm/history" {
+			let token = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+				.queryItems?.first(where: { $0.name == "t" })?.value
+			guard panelTokenIsValid(token) else {
+				return htmlPageResponse(renderChatHistoryExpiredPage(), status: 403)
+			}
+			logInfo("[local] chat-history")
+			return htmlPageResponse(renderChatHistoryPage(layout, token: token ?? ""))
 		}
 		if host == Const.oauthHost, path == Const.entryPath || path.hasPrefix(Const.panelPath) {
 			logInfo("[local] web \(path)")
