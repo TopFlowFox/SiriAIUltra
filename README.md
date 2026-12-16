@@ -2,9 +2,7 @@
 
 不依赖 Node.js，也不依赖 Surge / Loon / Quantumult X / Stash / Shadowrocket 的 macOS Siri 本地模型网关。
 
-当前默认实现是 **原生 Swift 版**：Swift 负责 HTTPS 服务、TLS、证书、hosts、持久存储、DNS 透传、LaunchDaemon、安装和还原；上游 `siri-llm` 1.6.2 的构建产物在 macOS 自带的 **JavaScriptCore** 中运行，所以不需要安装 Node。首次在 Mac 上安装、使用、一键还原都不需要 Node。
-
-> 旧版 Node 宿主仍留在 `src/`、`bin/`、`test/` 中作为参考实现和回归对照；`一键安装.command` 已经改为调用原生 Swift 版。旧版说明在 [docs/LEGACY_NODE_HOST.md](</Users/neartop/SiriAIUltra/docs/LEGACY_NODE_HOST.md>)。
+这是 **原生 Swift 版**：Swift 负责 HTTPS 服务、TLS、证书、hosts、持久存储、DNS 透传、LaunchDaemon、安装和还原；上游 `siri-llm` 1.6.2 的构建产物在 macOS 自带的 **JavaScriptCore** 中运行，所以不需要安装 Node。首次在 Mac 上安装、使用、一键还原都不需要 Node。
 
 ## 功能
 
@@ -34,7 +32,7 @@
 
 `一键安装.command` 优先调用 `Native/bin/SiriAIUltraNative install --resources 第三方源码/siri-llm/dist`。安装器会自己通过 `execv /usr/bin/sudo` 重新执行，保持终端 TTY 正常提示密码，然后：
 
-1. 停掉旧版（如果装过 Node 版）服务、确认 443 端口空闲；
+1. 停掉正在运行的旧服务、确认 443 端口空闲；
 2. 把 `SiriAIUltraNative` 和四个协议资源复制到 `/Library/Application Support/SiriAIUltra/app/`；
 3. 生成或复用 `SiriAIUltra Local CA` 和三个千问主机的服务器证书；生成 TLS 使用的 `identity.p12` 并写入仅 root 可读的 `var/certs/`；
 4. 如需要，把 CA 加入系统钥匙串 SSL 信任（会弹系统认证窗口）；
@@ -125,7 +123,7 @@ Native/
 
 原生服务只监听 `127.0.0.1:443`，对外不开放端口。TLS identity 从 `var/certs/identity.p12` 用 `SecPKCS12Import(kSecImportToMemoryOnly=true)` 读取到进程内存，不额外导入钥匙串。
 
-请求路径和旧模块一致：
+请求路径：
 
 | 请求 | 处理 |
 | --- | --- |
@@ -142,7 +140,7 @@ Native/
 ### 关键细节
 
 - 原生 `$httpClient` 用 `URLSession`；对 `binary-mode` 的响应，通过 JS 的 Uint8Array 构造器返回字节，图片下载由此走通。
-- `$persistentStore` 的键值文件名/格式与 Node 版兼容；从旧版升级时沿用同一份 var/store（会话、设置、图片）。
+- `$persistentStore` 的键值文件名/格式与上游 siri-llm 一致，会话、设置、图片都走同一套文件存储。
 - 服务进程没有 Node；`siriaiultra` 启动器现在 `exec '/Library/Application Support/SiriAIUltra/app/SiriAIUltraNative' "$@"`。
 - `ensureAdminOrReexec` 通过 `execv("/usr/bin/sudo", ...)` 把当前进程替换为 sudo，保持终端 TTY，密码不回显；之前用 `Process` 套 sudo 会导致终端输入状态异常，已弃用。
 - 系统 DNS 的普通查询可能拒绝（本机测试时出现过），透传用 `dig @223.5.5.5/223.6.6.6/119.29.29.29/8.8.8.8` 查询公网 A 记录，再按真实 IP 建 TLS 连接并设置真实 SNI，避免 `/etc/hosts` 回环。
@@ -194,9 +192,5 @@ open Native/SiriAIUltraNative.xcodeproj
 - 本地 CA 的私钥放在 root-only 的 `/Library/Application Support/SiriAIUltra/var/certs/`。能拿到它的人可以签发被本机信任的证书；不用时建议 `restore` 清掉，不要把 CA/私钥发给别人。
 - 不是模型官方接口，且会改写 Siri/千问流量，仅供学习交流，是否符合服务条款请自行判断。
 - 新系统上的 Siri 证书固定/沙盒行为尚不可知；当前依赖 macOS 信任用户导入的本地 CA。
-
-## 旧版 Node 宿主
-
-第一版是 Node.js 宿主：`bin/siriaiultra.mjs`、`src/*.mjs`、`test/*.test.mjs`、`package.json`，以及 `npm test`（15 项通过）。它仍保留在仓库里用于对照和回退，但 `一键安装.command`、`一键还原.command` 和已安装的 `/usr/local/bin/siriaiultra` 都默认走原生 Swift 版。旧说明见 [docs/LEGACY_NODE_HOST.md](</Users/neartop/SiriAIUltra/docs/LEGACY_NODE_HOST.md>)。
 
 第三方来源和许可见 [THIRD_PARTY_NOTICES.md](</Users/neartop/SiriAIUltra/THIRD_PARTY_NOTICES.md>)；本项目 MIT 许可见 [LICENSE](</Users/neartop/SiriAIUltra/LICENSE>)。

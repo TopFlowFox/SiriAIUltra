@@ -1,9 +1,6 @@
 .DS_Store
-node_modules/
 *.log
 .tmp/
-test/.tmp/
-coverage/
 Native/build/
 Native/**/xcuserdata/
 Native/**/*.xcuserstate

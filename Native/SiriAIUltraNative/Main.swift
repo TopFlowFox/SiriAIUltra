@@ -185,7 +185,7 @@ func runCLI() async {
 				print("安装版本：\(manifest.version ?? "未知")")
 				print("安装时间：\(manifest.installedAt ?? "未知")")
 				print("运行副本：\(manifest.systemRoot ?? defaultLayout.root)/app")
-				print("运行时：\(manifest.runtime ?? "node（旧版）")")
+				print("运行时：\(manifest.runtime ?? "swift")")
 			}
 			print("服务状态：\(serviceStateText())")
 			print("hosts 接管：\(hasManagedHostsBlock(hosts) ? "已写入" : "未写入")")

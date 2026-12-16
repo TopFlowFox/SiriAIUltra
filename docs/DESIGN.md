@@ -1,7 +1,6 @@
 # SiriAIUltra 原生 Swift 版设计
 
-这是当前默认实现的设计说明。旧版 Node 宿主的说明保留在
-[LEGACY_NODE_DESIGN.md](</Users/neartop/SiriAIUltra/docs/LEGACY_NODE_DESIGN.md>)。
+这是原生 Swift 实现的设计说明。
 
 ## 分层
 
@@ -59,11 +58,11 @@
 
 请求体与响应体的转换全部在 Swift 中完成，不经过 Node。`$argument` 是写死的
 siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键中并由上游
-`loadArgs()` 合并，与旧模块参数/设置面板模型一致。
+`loadArgs()` 合并，与上游参数/设置面板模型一致。
 
 ## 系统集成
 
-路径与旧 Node 版兼容：
+安装路径：
 
 - root: `/Library/Application Support/SiriAIUltra`
 - app: `<root>/app/SiriAIUltraNative` + `<root>/app/resources/`
@@ -86,7 +85,7 @@ siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键�
 
 - hosts 原文件备份在 `var/hosts.original`；正常情况下还原是逐字节恢复。
 - 若用户后来修改过 hosts，则只移除带 `# >>> SiriAIUltra managed block >>>` 标记的块。
-- 只删除带 `SiriAIUltra CLI launcher` 标记的启动器或指向 app 副本的旧版软链接。
+- 只删除带 `SiriAIUltra CLI launcher` 标记的启动器或指向 app 副本的软链接。
 - 证书按 manifest 的 SHA-1 和 Common Name `SiriAIUltra Local CA` 删除。
 - 系统信任修改在 macOS 上会弹认证窗口；原生命令在终端中运行时，系统会显示
   “正在对系统证书信任设置进行更改”的授权框，需要输入密码或触控 ID。这是 macOS

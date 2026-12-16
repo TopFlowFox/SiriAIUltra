@@ -31,15 +31,3 @@ It links only system frameworks (Foundation, Network, Security,
 JavaScriptCore); no Node.js, npm module, or other third-party runtime is
 needed by the native version. The Swift host and install/restore code are
 original to SiriAIUltra and are released under the project's MIT license.
-
-## Node.js (legacy host only)
-
-The earlier Node.js host (`src/`, `bin/`, `test/`, `package.json`) is kept
-for reference only. Its installer used to copy the system Node.js executable
-(this Mac: v24.14.0, installed by the official `org.nodejs.node.pkg` package)
-into the installed app. The default one-click installer and the installed
-`/usr/local/bin/siriaiultra` now use the native Swift executable instead.
-
-Node.js is distributed under the MIT license and includes third-party
-components. See <https://github.com/nodejs/node/blob/v24.14.0/LICENSE> for
-the complete license text of the runtime version used here.

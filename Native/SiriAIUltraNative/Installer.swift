@@ -300,8 +300,6 @@ func install(_ layout: Layout = defaultLayout, settings: [String: String] = [:],
 		} else {
 			try ensureDirectory(layout.appDir, mode: 0o755)
 		}
-		// 清掉旧 Node 版留下的 runtime 或别的旧文件；只处理 appDir 里的 runtime。
-		try? fm.removeItem(atPath: layout.appDir + "/runtime")
 		try ensureDirectory(layout.resourcesDir, mode: 0o755)
 		for (name, data) in loaded {
 			try writeReplacing(layout.resourcesDir + "/" + name, data, mode: 0o644)
