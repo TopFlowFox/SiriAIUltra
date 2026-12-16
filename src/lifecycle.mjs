@@ -215,6 +215,9 @@ export async function install({ layout, sourceRoot, sourceBundleDir, settings = 
 		logger.info?.("[install] 安装完成");
 		return { version, certs, layout, appVersion: version };
 	} catch (error) {
+		if (/no user interaction possible/i.test(String(error?.message ?? ""))) {
+			error.message += "\n提示：系统拒绝了无图形交互进程改证书信任。请在这个 Mac 已登录桌面的「终端」里运行安装，并按系统的密码/授权对话框操作；不要通过无界面的远程会话安装。";
+		}
 		logger.error?.(`[install] 失败：${error.message}`);
 		logger.error?.("[install] 正在回滚这次安装造成的系统改动…");
 		try {
@@ -261,6 +264,7 @@ export async function restore({ layout, logger = console }) {
 			notes.push("已移除 hosts 中的 SiriAIUltra 托管块");
 		}
 		flushDns();
+		await wait(500);
 	} catch (error) {
 		notes.push(`hosts 恢复需要手动检查：${error.message}`);
 	}
@@ -285,6 +289,7 @@ export async function restore({ layout, logger = console }) {
 	}
 
 	flushDns();
+	await wait(500);
 	for (const note of notes) logger.info?.(`[restore] ${note}`);
 	return notes;
 }

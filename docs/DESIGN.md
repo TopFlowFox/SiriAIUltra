@@ -118,6 +118,11 @@ redirect；原 Surge 的 `policy` 字段被忽略（见 README 的边界）。�
    日志、保存的 API Key）；
 6. 再刷一次 DNS。
 
+macOS 27.3 上实测：只执行 `dscacheutil -flushcache` 和 `killall -HUP mDNSResponder`
+不会让 hosts 的删除生效——文件里的映射已经没了，`dns.lookup` 仍返回旧的
+`127.0.0.1`。现在 `flushDns()` 会 `killall -9 mDNSResponder`，由 launchd 立即
+拉起新进程；这一步在安装和还原后都会执行。
+
 它不触碰：系统代理设置、PAC、VPN/Network Extension、其他证书、其他 LaunchDaemon、
 项目源码、`第三方源码`。
 

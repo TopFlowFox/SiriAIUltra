@@ -191,6 +191,16 @@ npm test
 4. 看 `sudo siriaiultra logs` 是否出现 `[local] request ...` 和上游的请求日志。
    如果完全没有请求进来，说明这台 Mac 的 Siri 没有走 `/etc/hosts`，请看下面的边界。
 
+2026-12-16 在本机的实装记录：管理员授权安装成功，launchd 服务为 `running`；
+`oauth2-open.qianwen.com` 解析到 `127.0.0.1`，系统信任的 HTTPS 设置面板返回 200；
+通过面板 API 把模型指向本地 mock 后，向 `prod-yabuli.qianwen.com` 发出的完整 Siri
+协议请求返回 200 SSE 和 mock 的回答；最后执行了 `siriaiultra restore`，确认
+hosts、LaunchDaemon、系统信任、`/usr/local/bin/siriaiultra` 和
+`/Library/Application Support/SiriAIUltra` 全部清理，DNS 恢复公网解析。
+当时这台 Mac 的「Siri AI.app」提示「Siri AI 不可用。请打开“设置”检查状态」，
+所以系统的真实 Siri 语音/界面触发还没有验证；上面的请求是用和 Siri 同构的
+HTTPS 请求直接打到已安装服务的。
+
 ## 边界和已知风险
 
 - **依赖 macOS 的千问 Siri 链路**：如果以后系统改了主机名、User-Agent、请求/响应
@@ -223,6 +233,7 @@ npm test
 ```text
 bin/siriaiultra.mjs       CLI 入口
 src/                      host、证书、hosts、runtime、launchd、安装/还原
+scripts/dev-mock-model.mjs  本地假模型（联调用，不花钱）
 test/                     自动化测试（假模型上游 + 临时 CA + 随机端口）
 docs/DESIGN.md            更详细的实现说明
 一键安装.command          双击安装

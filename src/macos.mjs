@@ -49,11 +49,16 @@ export function writeHostsFile(file, text) {
 	fs.writeFileSync(file, text);
 }
 
-/** 让 mDNSResponder 重新读 hosts。失败不影响结果，只提示。 */
+/**
+ * 让 mDNSResponder 重新读 hosts。macOS 27.3 上实测只发 HUP 不够：hosts 已经
+ * 恢复，dns.lookup 仍会返回上次的 127.0.0.1。这里直接结束 mDNSResponder，
+ * launchd 会立刻拉起一个新的；这是让 hosts 改动立刻生效的可靠办法。
+ * 失败不影响结果，只提示。
+ */
 export function flushDns(quiet = false) {
 	for (const [command, args] of [
 		["/usr/bin/dscacheutil", ["-flushcache"]],
-		["/usr/bin/killall", ["-HUP", "mDNSResponder"]],
+		["/usr/bin/killall", ["-9", "mDNSResponder"]],
 	]) {
 		const result = run(command, args, { allowFailure: true });
 		if (!quiet && result.status !== 0) process.stderr.write(`提示：${path.basename(command)} 刷新缓存失败，可忽略。\n`);

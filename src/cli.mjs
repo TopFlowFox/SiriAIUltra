@@ -100,7 +100,7 @@ function ensureAdmin() {
 	if (!process.stdin.isTTY) {
 		throw new Error("这个操作需要管理员权限。请在终端里运行同样的命令，并按提示输入 Mac 登录密码。");
 	}
-	console.error("SiriAIUltra 需要管理员权限，接下来可能会要求输入登录密码。");
+	console.error("SiriAIUltra 需要管理员权限：接下来可能在终端要求输入 Mac 登录密码，并弹出系统证书信任授权框（都允许即可）。");
 	const result = spawnSync("/usr/bin/sudo", [process.execPath, SELF, ...process.argv.slice(2)], { stdio: "inherit" });
 	process.exit(result.status ?? 1);
 }
