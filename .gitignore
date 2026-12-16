@@ -5,6 +5,3 @@ Native/build/
 Native/**/xcuserdata/
 Native/**/*.xcuserstate
 *.xcresult
-
-# 第三方 siri-llm 源码留在仓库外，不随本项目发布
-第三方源码/

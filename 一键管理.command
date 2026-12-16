@@ -4,7 +4,7 @@
 cd "$(dirname "$0")" || exit 1
 
 NATIVE_BIN="./Native/bin/SiriAIUltraNative"
-RESOURCES="./runtime"
+RESOURCES="./Core/dist"
 
 pause() {
 	read -r -p "按回车返回菜单…" _ || true

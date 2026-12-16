@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | CLI / 安装器 | Swift + Foundation | `install`、`restore`、`status`、`logs`、`open`、`daemon`；hosts、证书、信任、LaunchDaemon、设置文件、一键还原 |
 | HTTPS 服务 | Swift + Network.framework | `NWListener` 绑定 `127.0.0.1:443`，NWProtocolTLS 提供本地证书，手写 HTTP/1.1 解析与响应编码 |
-| 协议逻辑 | 上游 siri-llm 快照 `runtime/*.js`，运行在系统 JavaScriptCore | 解析千问请求、构造模型调用、SSE 事件、写作/视觉/画图、账号、设置面板后端 |
+| 协议逻辑 | 上游 siri-llm 快照 `Core/dist/*.js`，运行在系统 JavaScriptCore | 解析千问请求、构造模型调用、SSE 事件、写作/视觉/画图、账号、设置面板后端 |
 | 宿主桥 | Swift | 为 JSCore 注入 Surge 全局 API（`$request`、`$argument`、`$done`、`$persistentStore`、`$httpClient`、`$notification`、`$environment`、`$script`） |
 | 存储 | Swift + 文件 | 与 siri-llm 同步写兼容的“一键一文件”字符串键值库，供设置/会话/图片/统计使用 |
 | 透传 | Swift + `NWConnection` + 系统 `dig` | 未命中的主机路径绕过 `/etc/hosts` 直接连真实千问服务器；使用公共 DNS 解析 |
@@ -172,7 +172,7 @@ root，并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已
 放在「最近请求」里，没有正文。现在它是设置面板自己的第 6 个页面，不再用独立
 HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
 
-改动都在上游 siri-llm 的 `src/`（第三方源码已移出本仓库）：
+改动都在 `Core/src/`：
 
 - `session.mjs` 新增 `listConversations()`：读 `SiriAIUltraSessions.dat` 的
   `{会话号: {t, messages:[{role, parts}]}}`，按 `t` 倒序取最多 6 段；title
@@ -192,7 +192,7 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
 - `web-style.mjs` 只补了 `.history-cards`、`.history-messages`、
   `.history-message`、`... .who`、`.history-text`、`.history-note` 几个用现有 CSS
   变量的样式（`white-space:pre-wrap`、长词换行等），没有独立页面 CSS。
-- 用上游依赖里的 esbuild 只重建 `runtime/SiriAIUltra.web.js`（`esbuild.build({...bundleOptions,
+- 用上游依赖里的 esbuild 只重建 `Core/dist/SiriAIUltra.web.js`（`esbuild.build({...bundleOptions,
   entryPoints:{ "SiriAIUltra.web":"src/web.entry.mjs" }})`）。测试里导航数量从 5 改为 6，
   `npm test` 627 项中 623 通过、0 失败、4 跳过。
 
@@ -263,7 +263,7 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
 ## 品牌命名与数据迁移
 
 - 品牌字样统一为 `SiriAIUltra`，包括可见界面名（原来的中文品牌名也已替换）、
-  web/JS 文件名（`runtime/SiriAIUltra.*.js`）、`bundleOptions` 入口名、Swift 里的
+  web/JS 文件名（`Core/dist/SiriAIUltra.*.js`）、`bundleOptions` 入口名、Swift 里的
   bundle 名，以及 `SiriAIUltraSettings` / `SiriAIUltraSessions` /
   `SiriAIUltraPanelToken` / `SiriAIUltra` / `SiriAIUltraImage_` 这些本地存储键。
   上游项目名 siri-llm、拦截 URL 前缀 `/siri-llm/` 和 `@nsnanocat` 包的依赖名保留，因为它们属于协议/上游路径。

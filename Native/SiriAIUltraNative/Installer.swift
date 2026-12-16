@@ -103,10 +103,10 @@ func resolveResourcesDir(explicit: String?) throws -> String {
 	if let explicit = explicit { candidates.append(explicit) }
 	if let env = ProcessInfo.processInfo.environment["SIRIAIULTRA_RESOURCES"] { candidates.append(env) }
 	candidates.append(URL(fileURLWithPath: currentExecutablePath()).deletingLastPathComponent().path + "/resources")
-	candidates.append(FileManager.default.currentDirectoryPath + "/runtime")
+	candidates.append(FileManager.default.currentDirectoryPath + "/Core/dist")
 	var anchor = URL(fileURLWithPath: currentExecutablePath()).deletingLastPathComponent()
 	for _ in 0..<5 {
-		let candidate = anchor.appendingPathComponent("runtime").path
+		let candidate = anchor.appendingPathComponent("Core/dist").path
 		candidates.append(candidate)
 		anchor = anchor.deletingLastPathComponent()
 	}
@@ -115,7 +115,7 @@ func resolveResourcesDir(explicit: String?) throws -> String {
 		let needed = Const.bundleNames.allSatisfy { FileManager.default.fileExists(atPath: path + "/" + $0) }
 		if needed { return URL(fileURLWithPath: path).standardizedFileURL.path }
 	}
-	throw ToolError.message("找不到 siri-llm 的运行时资源。请用 --resources 指向项目的 runtime 目录")
+	throw ToolError.message("找不到 siri-llm 的运行时资源。请用 --resources 指向项目的 Core/dist 目录")
 }
 
 private func findOurSystemCertificates() -> [String] {
