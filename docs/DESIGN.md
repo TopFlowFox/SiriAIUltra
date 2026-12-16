@@ -1,145 +1,113 @@
-# 设计说明
+# SiriAIUltra 原生 Swift 版设计
 
-## 目标
+这是当前默认实现的设计说明。旧版 Node 宿主的说明保留在
+[LEGACY_NODE_DESIGN.md](</Users/neartop/SiriAIUltra/docs/LEGACY_NODE_DESIGN.md>)。
 
-在 macOS 上做到和 `siri-llm` 相同的效果，但不安装、不依赖第三方代理 App。
+## 分层
 
-最小可行的组成是：
+| 层 | 语言 / 框架 | 职责 |
+| --- | --- | --- |
+| CLI / 安装器 | Swift + Foundation | `install`、`restore`、`status`、`logs`、`open`、`daemon`；hosts、证书、信任、LaunchDaemon、设置文件、一键还原 |
+| HTTPS 服务 | Swift + Network.framework | `NWListener` 绑定 `127.0.0.1:443`，NWProtocolTLS 提供本地证书，手写 HTTP/1.1 解析与响应编码 |
+| 协议逻辑 | 上游 siri-llm 1.6.2 `dist/*.js`，运行在系统 JavaScriptCore | 解析千问请求、构造模型调用、SSE 事件、写作/视觉/画图、账号、设置面板后端 |
+| 宿主桥 | Swift | 为 JSCore 注入 Surge 全局 API（`$request`、`$argument`、`$done`、`$persistentStore`、`$httpClient`、`$notification`、`$environment`、`$script`） |
+| 存储 | Swift + 文件 | 与 siri-llm 同步写兼容的“一键一文件”字符串键值库，供设置/会话/图片/统计使用 |
+| 透传 | Swift + `NWConnection` + 系统 `dig` | 未命中的主机路径绕过 `/etc/hosts` 直接连真实千问服务器；使用公共 DNS 解析 |
 
-1. 一个本地 HTTPS 服务：只监听 `127.0.0.1:443`；
-2. `/etc/hosts` 把三个千问主机指到 `127.0.0.1`；
-3. 一个只被这台 Mac 信任的本地 CA；
-4. 一个带自启的 root LaunchDaemon；
-5. 能把这些东西一键装回去、也能一键还原的脚本。
+没有 Node 进程，没有 npm/CocoaPods 依赖。Xcode 工程只链接系统
+`Network.framework`、`Security.framework`、`JavaScriptCore.framework`。
 
-## 请求路由
+## 请求流
 
-上游 `Siri.LLM.sgmodule` 的五条规则被原样翻译成路由表（[src/runtime.mjs](</Users/neartop/SiriAIUltra/src/runtime.mjs>)）：
+1. `/etc/hosts` 将 `prod-yabuli.qianwen.com`、`oauth2-open.qianwen.com`、
+   `yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com` 指向 `127.0.0.1`。
+2. `SiriAIUltraNative daemon`（LaunchDaemon，root）用 `NWListener` 监听
+   `127.0.0.1:443`，TLS identity 从 `var/certs/identity.p12` 经
+   `SecPKCS12Import` + `kSecImportToMemoryOnly` 导入。
+3. 每条 `NWConnection` 有独立的串行队列和 `ClientConnection`，解析 HTTP/1.1
+   请求后按主机 + 路径分类：
+   - `/v1/sessions/(可选会话)/responses` → `SiriLLM.request.js`
+   - `/gateway/oauth2/me` → `SiriLLM.account.js`
+   - `/gateway/oauth/banned` / `/siri-llm/**` → `SiriLLM.web.js`
+   - 本地图片路径 → Swift 从 `SiriLLMImage_<id>` 读取分块并 base64 解码
+   - 其他路径 → `UpstreamForwarder` 透传
+4. 每次 JSCore 调用使用独立 `JSContext`，运行在同一个串行队列上。`$done(payload)`
+   的 block 把 payload 转为 Swift `JSHTTPResponse`；`{}` 表示放行透传。
+5. 响应用 `Content-Length` + `Connection: close` 返回。对于 Siri SSE 内容，
+   上游 JS 生成完整字符串后一次写回（和 siri-llm 的非流式行为一致）。
 
-| 主机 + 路径 | 执行的构建产物 |
-| --- | --- |
-| `prod-yabuli.qianwen.com` 的 `/v1/sessions/<optional session>/responses` | `SiriLLM.request.js` |
-| `oauth2-open.qianwen.com` 的 `/gateway/oauth2/me` | `SiriLLM.account.js` |
-| `oauth2-open.qianwen.com` 的 `/gateway/oauth/banned` 或 `/siri-llm/**` | `SiriLLM.web.js` |
-| `yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com` 的 `/yabuli/image-generation/prod/final/siri-llm/<hex>.<png\|jpg\|webp>` | `SiriLLM.image.js` |
+## JavaScriptCore 宿主
 
-同一主机下不匹配的路径需要透传。`/etc/hosts` 把整个主机指到了回环地址，所以透传
-时不能再用系统解析，否则会连回自己。`forwardToUpstream()` 用 `dns.resolve4/6`
-拿到公网地址，再把 `https.request` 的 `lookup` 固定到这些地址，用原始主机名作
-SNI，并流式转发请求/响应。
+`JSBridge.swift` 在 `JSContext` 里执行一段 bootstrap JS，提供：
 
-命中的路径会把请求体读进内存（上限 16 MB）。上游返回 `{}` 时也走透传；这时因为
-请求流已经读掉，需要把 Buffer 重放给上游。`Content-Length` 会按重放 body 重算。
+- `console.*` → Swift 日志
+- `setTimeout` / `clearTimeout` → Swift 定时器转回 JS
+- `$persistentStore.read/write` → `KeyValueStore`
+- `$httpClient.get/post/...` → Swift `URLSession` 请求；options 用
+  `JSON.stringify` 传入 Swift，response 的 status/headers/body 回填
+- `$notification.post` → 日志
+- `$done` → 结束当前 JS 会话
 
-## Surge 兼容宿主
+图片下载需要 `binary-mode` 响应体是真正的 `Uint8Array`。macOS JSCore 的
+`JSObjectMakeTypedArray` 在这个 Swift 宿主里创建出的对象
+`ArrayBuffer.isView` 为 false；因此改用 JS 侧 base64 解码函数
+`__siriB64ToBytes` 构造 `new Uint8Array(...)`。
 
-`src/shim.mjs` 直接执行上游 `dist/` 的压缩单文件脚本。它们是一个已经打包好的
-IIFE，只依赖 Surge 的全局变量，不依赖 Node 的 require。
+并发：一次 HTTP 请求对应一个 JSContext；`JSContextBridge` 用串行队列保护
+所有 JSCore 访问。JS 的 `$httpClient` 回调完成时 dispatch 回该队列，再通过
+保存的 JS 回调函数继续执行 Promise 链。
 
-宿主提供的全局：
+请求体与响应体的转换全部在 Swift 中完成，不经过 Node。`$argument` 是写死的
+siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键中并由上游
+`loadArgs()` 合并，与旧模块参数/设置面板模型一致。
 
-- `$request`：本次请求的 `{ url, method, headers, body }`
-- `$argument`：本次请求所用的参数 JSON 字符串（含 siri-llm 的默认值）
-- `$done(payload)`：上游结束脚本时调用的函数
-- `$persistentStore.read/write`
-- `$httpClient.get/post/...`
-- `$notification.post`
-- `$environment["surge-version"]`、`$script.startTime` 等识别/日志用值
+## 系统集成
 
-并发隔离：每次调用脚本都跑在 `AsyncLocalStorage` 的上下文中，`$request`、
-`$argument`、`$done` 通过全局 getter 读取当前上下文。这样同时有多个 Siri 请求时
-不会串请求；上游脚本在第一次 await 之后回调 `$done` 时，ALS 上下文也会跟着异步
-调用链传过去。
+路径与旧 Node 版兼容：
 
-`$httpClient` 用 Node 的 `fetch` 实现，支持字符串/二进制响应、超时和 auto
-redirect；原 Surge 的 `policy` 字段被忽略（见 README 的边界）。上游的
-`fetchWithRetry`（断流/503 重试一次）仍然照常工作。
+- root: `/Library/Application Support/SiriAIUltra`
+- app: `<root>/app/SiriAIUltraNative` + `<root>/app/resources/`
+- state: `<root>/var/store/`
+- certs: `<root>/var/certs/` (`ca.pem`, `ca.key`, `server.pem`, `server.key`, `identity.p12`)
+- hosts 原文: `<root>/var/hosts.original`
+- plist: `/Library/LaunchDaemons/com.neartop.siriaiultra.plist`
+- CLI 启动器: `/usr/local/bin/siriaiultra`（sh 脚本）
+- 日志: `<root>/var/logs/daemon.log` / `daemon.err.log`
 
-持久存储：`$persistentStore` 是一个键一个 JSON 字符串文件，放在
-`/Library/Application Support/SiriAIUltra/var/store/`，目录 700、文件 600。
-这与 Surge 的语义一致：值都是字符串，路径键 `@key.path` 由 util 自己处理。
-`SiriLLMSettings`、`SiriLLM`（状态）、`SiriLLMSessions`（追问）、
-`SiriLLMImage_<id>`（图片分块）、`SiriLLMPanelToken`（面板令牌）全部共用同一个 store。
+`install` 用 `/usr/bin/openssl` 生成 CA 和 SAN 覆盖三个主机的服务器证书（825 天），
+用 `/usr/bin/security add-trusted-cert ... -p ssl` 加入 admin 信任，并由
+`security verify-cert` 校验。重装会复用仍有效且已被系统信任的证书，否则重新生成
+并先清掉旧的 CA 信任。`identity.p12` 用固定本地口令保护，文件 600，位于 root-only 目录。
 
-默认参数来自上游 `src/arguments.mjs` 的 `ARGUMENTS`，在 Node 导入时生成一份 JSON，
-作为每次调用的 `$argument`。`SiriLLMSettings` 里保存的值会覆盖这些默认值，和原模块
-参数/面板设置的关系相同。
+`restore` 依次停服务、删 plist、恢复 hosts、删信任/证书、删 CLI、删整个 root，
+并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已不存在。
 
-## 配置入口
+## 一键还原与初始状态
 
-`siriaiultra install` 的 `--provider / --api-key / --model / --base-url /
---api-format` 是把常用服务商的参数写进 `SiriLLMSettings` 的糖衣；`--set NAME=VALUE`
-直接写 siri-llm 的设置名。不传这些选项时，用浏览器打开设置面板配置即可。
+- hosts 原文件备份在 `var/hosts.original`；正常情况下还原是逐字节恢复。
+- 若用户后来修改过 hosts，则只移除带 `# >>> SiriAIUltra managed block >>>` 标记的块。
+- 只删除带 `SiriAIUltra CLI launcher` 标记的启动器或指向 app 副本的旧版软链接。
+- 证书按 manifest 的 SHA-1 和 Common Name `SiriAIUltra Local CA` 删除。
+- 系统信任修改在 macOS 上会弹认证窗口；原生命令在终端中运行时，系统会显示
+  “正在对系统证书信任设置进行更改”的授权框，需要输入密码或触控 ID。这是 macOS
+  安全模型的一部分，不是实现可以绕过的步骤。
 
-设置面板没有重写：入口 `/gateway/oauth/banned`、令牌、页面外壳、API 都来自上游
-`dist/SiriLLM.web.js`，所以模型列表、连接测试、画图测试、提示词编辑、自定义服务商
-的行为与上游一致。
+## 透传
 
-## 证书
+`UpstreamForwarder` 用系统自带的 `/usr/bin/dig` 直接询问公共 DNS（223.5.5.5、
+223.6.6.6、119.29.29.29、8.8.8.8）拿真实 IPv4，不用系统 resolver（避免 `/etc/hosts`
+把请求绕回本地）。然后用 `NWConnection` 建立到该 IP 的 TLS（SNI 设为真实主机名），
+发送 HTTP/1.1 请求、读取响应、解析状态/头/体（包括 chunked 解码），再回给 Siri。
+透传响应会重新计算 Content-Length。
 
-`src/certs.mjs` 用 `/usr/bin/openssl`（LibreSSL）生成：
+## 已验证的路径
 
-- 名为 `SiriAIUltra Local CA` 的 CA（RSA 2048，5 年）；
-- 一张 SAN 包含三个千问主机的服务器证书（RSA 2048，825 天）。
+- 原生 Xcode 构建（Xcode 自动创建的 scheme，`BuildProject` 通过）。
+- universal Release：`Native/bin/SiriAIUltraNative`（arm64 + x86_64）。
+- 真实安装：hosts 写入、LaunchDaemon `running`、443 TLS、系统信任的 302/200 设置面板。
+- 设置面板 API 的 save/state 正常，保存的 relay 配置立即生效。
+- 同构 Siri HTTPS 请求：文字 SSE、追问、创作、视觉、画图（包括图片 URL 下载和
+  本地图片字节返回）、账号、未命中路径透传。
+- 原生 `restore`：清理 hosts/plist/app/CLI/证书信任，DNS 立即恢复。
 
-服务器私钥和 CA 私钥都是 600，证书目录 700。安装把 CA 用
-`security add-trusted-cert -d -r trustRoot -p ssl -k /Library/Keychains/System.keychain`
-加入 admin 信任设置；`security verify-cert ... -p ssl -s prod-yabuli.qianwen.com`
-确认系统真的信任它。安装时若已有旧证书和旧信任，会先 `remove-trusted-cert -d`、
-再按 SHA-1/Common Name 删除钥匙串条目，避免留下指向旧 CA 的 stale trust。
-
-## 安装和还原的不变量
-
-### 安装
-
-1. 检查 hosts 里是否有指向别处的千问主机映射；有冲突则拒绝安装。
-2. 停掉旧服务；等待 443 空出来，防止 launchd `KeepAlive` 重启风暴。
-3. 首次安装把 `/etc/hosts` 原样保存到 `var/hosts.original`；重复安装不覆盖。
-4. 复制运行时副本到 `/Library/Application Support/SiriAIUltra/app`，并把当前
-   正在运行安装脚本的 Node 可执行文件复制到 `app/runtime/node`。之后 LaunchDaemon
-   用这个 Node 启动，`/usr/local/bin/siriaiultra` 也是一个用该 Node 启动
-   `app/bin/siriaiultra.mjs` 的最小 sh 启动器；两者都不再依赖系统 PATH 里的 Node。
-5. 移除旧 CA 信任/条目，生成或复用证书，信任新 CA 并用系统安全框架验证。
-6. 写 hosts 托管块并刷新 DNS；写模型设置（如有）；写 LaunchDaemon 并 bootstrap；
-   等到 127.0.0.1:443 用 CA 校验通过后才算成功。
-7. 写 CLI 启动器，写 `install.json`。
-
-任何一步失败都会自动调用 `restore()` 回滚本次安装（可能影响上一次已安装版本；
-重新安装前请知悉）。
-
-### 还原
-
-`restore()` 可重复执行，顺序为：
-
-1. `launchctl bootout system/com.neartop.siriaiultra`，删 plist；
-2. 如果备份存在，并且当前 hosts 正好等于 `applyManagedBlock(原始内容)`，就逐字写回
-   原始内容；如果用户后来改过 hosts，则只删掉带标记的托管块，保留其他修改；
-3. 用旧 CA 文件 `remove-trusted-cert -d`，按指纹和 CN 删除系统钥匙串里的本 CA；
-4. 只删带 `SiriAIUltra CLI launcher` 标记的 `/usr/local/bin/siriaiultra`
-   启动器，或指向本项目 app 副本的旧版软链接；
-5. 删除 `/Library/Application Support/SiriAIUltra` 整个目录（运行时、证书、状态、
-   日志、保存的 API Key）；
-6. 再刷一次 DNS。
-
-macOS 27.3 上实测：只执行 `dscacheutil -flushcache` 和 `killall -HUP mDNSResponder`
-不会让 hosts 的删除生效——文件里的映射已经没了，`dns.lookup` 仍返回旧的
-`127.0.0.1`。现在 `flushDns()` 会 `killall -9 mDNSResponder`，由 launchd 立即
-拉起新进程；这一步在安装和还原后都会执行。
-
-它不触碰：系统代理设置、PAC、VPN/Network Extension、其他证书、其他 LaunchDaemon、
-项目源码、`第三方源码`。
-
-## 测试策略
-
-测试不用 root、不写真实 `/etc/hosts` 或 System keychain：
-
-- `test/certs.test.mjs` 用 `ensureCertificates(tempDir)` 跑 LibreSSL 并检查 SAN/权限。
-- `test/runtime.test.mjs` 用临时证书在 `127.0.0.1:<random port>` 起真正的
-  `startBridge()`，通过指定 `ca`、`servername` 的 HTTPS 客户端发真实 TLS 请求；
-  `http://127.0.0.1:<random port>` 上跑 OpenAI 兼容假上游，验证上游 `dist` 的完整
-  Siri 协议路径（文字、追问、创作、视觉、画图、web/account）。
-- 透传用注入的 `forwardRequest` 单元测试请求体重放和非目标路径行为。
-
-未自动化的部分：真实 macOS Siri 是否走 `/etc/hosts`、系统 Siri helper 是否接受
-本地 CA，以及 launchd/keychain 的真实系统调用——需要管理员密码，安装后用
-`siriaiultra status` / `sudo siriaiultra logs` 联调。
+未验证：真实 Siri 语音/界面触发（本机 Siri AI 当时不可用）。

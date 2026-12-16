@@ -8,17 +8,13 @@ if [ -x /usr/local/bin/siriaiultra ]; then
 	read -r _
 	exit "$status"
 fi
-if command -v node >/dev/null 2>&1; then
-	NODE="$(command -v node)"
-elif [ -x /usr/local/bin/node ]; then
-	NODE=/usr/local/bin/node
-else
-	echo "找不到 Node.js，也找不到已安装的 siriaiultra 命令。"
-	read -r -p "按回车关闭窗口…" _
-	exit 1
+if [ -x "./Native/bin/SiriAIUltraNative" ]; then
+	./Native/bin/SiriAIUltraNative restore
+	status=$?
+	echo "按回车关闭窗口…"
+	read -r _
+	exit "$status"
 fi
-"$NODE" ./bin/siriaiultra.mjs restore
-status=$?
-echo "按回车关闭窗口…"
-read -r _
-exit "$status"
+echo "找不到已安装的 siriaiultra，也找不到 Native/bin/SiriAIUltraNative。"
+read -r -p "按回车关闭窗口…" _
+exit 1

@@ -1,0 +1,246 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 50;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1268B0BCD51BFC2B290765FAB8876C56 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE185221B7564EB83864756F4AD9ACE /* Main.swift */; };
+		24D676E08AB9091F65A29A13B0A88AA8 /* HTTPCommon.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFA9A8D201002A0116823F60AC486B06 /* HTTPCommon.swift */; };
+		37F26A8B19A3217DAAA6F4FE9EC06C95 /* HTTPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DC9DA3B43BB29A3B256CCF1FDAE00CD /* HTTPServer.swift */; };
+		6A090FC116FDEB0FCFB4EDBB99D51E1E /* Forwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 679DABBCCE73C598797E48E8BAC151A7 /* Forwarder.swift */; };
+		746B6C9420B26BD417950E8F812D96DF /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEB77EFB63A464B85B43FA8B3AFA613 /* Constants.swift */; };
+		7F69BA046D73E03664EBAFBE5B93D9C1 /* JSBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D75B068269AB8EA6F9DDB574BACE72C /* JSBridge.swift */; };
+		9100DFA212C06478D6F2F2A2776F4436 /* JavaScriptCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 859FBBD338085047169B3D61831D9DA0 /* JavaScriptCore.framework */; };
+		97875D5C9DB63A73CC604E7E38280DA3 /* Certificates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6122338530DDA581683C00D11FE2D173 /* Certificates.swift */; };
+		A110B92B9265A62E39A827E16C21A864 /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8816A4F1F8940213F8991E5302AB1E5B /* Network.framework */; };
+		AD306A37EBDED412442772979BEE64E6 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0B1793AD4717C35DED59323F17A7F446 /* Security.framework */; };
+		B99042CD8581D692CEEC805CA2D5E694 /* Process.swift in Sources */ = {isa = PBXBuildFile; fileRef = 572CB7F5C6594D74F9FDDDA6EB43806D /* Process.swift */; };
+		D621AE019CDBB7920D6BACD3141A5DC9 /* Hosts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C8FDD3408033D1350ADD0E1A413F87D /* Hosts.swift */; };
+		D9B005F3DCC1CEB87B10C12D4AD3D3EB /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEB555F73860C45632357A941E5C9728 /* Store.swift */; };
+		EDEA1CA814D56D799B09C14F4D1D6907 /* Installer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2BCB78A6BA7BE6FED8A4DE71EECA838 /* Installer.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0B1793AD4717C35DED59323F17A7F446 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		0DE185221B7564EB83864756F4AD9ACE /* Main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Main.swift; sourceTree = "<group>"; };
+		30602D9F2DB25C49D22302F83C7E8F42 /* SiriAIUltraNative */ = {isa = PBXFileReference; includeInIndex = 0; path = SiriAIUltraNative; sourceTree = BUILT_PRODUCTS_DIR; };
+		4DC9DA3B43BB29A3B256CCF1FDAE00CD /* HTTPServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPServer.swift; sourceTree = "<group>"; };
+		572CB7F5C6594D74F9FDDDA6EB43806D /* Process.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Process.swift; sourceTree = "<group>"; };
+		6122338530DDA581683C00D11FE2D173 /* Certificates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Certificates.swift; sourceTree = "<group>"; };
+		679DABBCCE73C598797E48E8BAC151A7 /* Forwarder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Forwarder.swift; sourceTree = "<group>"; };
+		859FBBD338085047169B3D61831D9DA0 /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		8816A4F1F8940213F8991E5302AB1E5B /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Network.framework; path = System/Library/Frameworks/Network.framework; sourceTree = SDKROOT; };
+		9C8FDD3408033D1350ADD0E1A413F87D /* Hosts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hosts.swift; sourceTree = "<group>"; };
+		9D75B068269AB8EA6F9DDB574BACE72C /* JSBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSBridge.swift; sourceTree = "<group>"; };
+		A2BCB78A6BA7BE6FED8A4DE71EECA838 /* Installer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Installer.swift; sourceTree = "<group>"; };
+		AEB555F73860C45632357A941E5C9728 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		AFEB77EFB63A464B85B43FA8B3AFA613 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
+		BFA9A8D201002A0116823F60AC486B06 /* HTTPCommon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPCommon.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7C54A01B097C57970D3EF2EA30C5D805 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A110B92B9265A62E39A827E16C21A864 /* Network.framework in Frameworks */,
+				9100DFA212C06478D6F2F2A2776F4436 /* JavaScriptCore.framework in Frameworks */,
+				AD306A37EBDED412442772979BEE64E6 /* Security.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		490D336E5AA47D0463B79296F96F4021 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				30602D9F2DB25C49D22302F83C7E8F42 /* SiriAIUltraNative */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		68F64C5D7444EDB5256864BD42764E19 /* SiriAIUltraNative */ = {
+			isa = PBXGroup;
+			children = (
+				6122338530DDA581683C00D11FE2D173 /* Certificates.swift */,
+				AFEB77EFB63A464B85B43FA8B3AFA613 /* Constants.swift */,
+				679DABBCCE73C598797E48E8BAC151A7 /* Forwarder.swift */,
+				9C8FDD3408033D1350ADD0E1A413F87D /* Hosts.swift */,
+				BFA9A8D201002A0116823F60AC486B06 /* HTTPCommon.swift */,
+				4DC9DA3B43BB29A3B256CCF1FDAE00CD /* HTTPServer.swift */,
+				A2BCB78A6BA7BE6FED8A4DE71EECA838 /* Installer.swift */,
+				9D75B068269AB8EA6F9DDB574BACE72C /* JSBridge.swift */,
+				0DE185221B7564EB83864756F4AD9ACE /* Main.swift */,
+				572CB7F5C6594D74F9FDDDA6EB43806D /* Process.swift */,
+				AEB555F73860C45632357A941E5C9728 /* Store.swift */,
+			);
+			path = SiriAIUltraNative;
+			sourceTree = "<group>";
+		};
+		9D649DD9820029E52C54B17624D12767 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				859FBBD338085047169B3D61831D9DA0 /* JavaScriptCore.framework */,
+				8816A4F1F8940213F8991E5302AB1E5B /* Network.framework */,
+				0B1793AD4717C35DED59323F17A7F446 /* Security.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		D435F28650EE51901E326CBD215669EF = {
+			isa = PBXGroup;
+			children = (
+				68F64C5D7444EDB5256864BD42764E19 /* SiriAIUltraNative */,
+				9D649DD9820029E52C54B17624D12767 /* Frameworks */,
+				490D336E5AA47D0463B79296F96F4021 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		873AE88DAA5AF727FC138A7DC63B1E6D /* SiriAIUltraNative */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 43A9BDDEDF114DBC38613EDE17154599 /* Build configuration list for PBXNativeTarget "SiriAIUltraNative" */;
+			buildPhases = (
+				E2FDD3DD08AD86F5F15B97F990EA66C5 /* Sources */,
+				7C54A01B097C57970D3EF2EA30C5D805 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SiriAIUltraNative;
+			productName = SiriAIUltraNative;
+			productReference = 30602D9F2DB25C49D22302F83C7E8F42 /* SiriAIUltraNative */;
+			productType = "com.apple.product-type.tool";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		87005702822167B970DA297D357FB278 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 1000;
+				TargetAttributes = {
+					873AE88DAA5AF727FC138A7DC63B1E6D = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = E7C93595A461B8AD7C0AC2A83D22A6ED /* Build configuration list for PBXProject "SiriAIUltraNative" */;
+			compatibilityVersion = "Xcode 9.3";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+			);
+			mainGroup = D435F28650EE51901E326CBD215669EF;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				873AE88DAA5AF727FC138A7DC63B1E6D /* SiriAIUltraNative */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E2FDD3DD08AD86F5F15B97F990EA66C5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				97875D5C9DB63A73CC604E7E38280DA3 /* Certificates.swift in Sources */,
+				746B6C9420B26BD417950E8F812D96DF /* Constants.swift in Sources */,
+				6A090FC116FDEB0FCFB4EDBB99D51E1E /* Forwarder.swift in Sources */,
+				24D676E08AB9091F65A29A13B0A88AA8 /* HTTPCommon.swift in Sources */,
+				37F26A8B19A3217DAAA6F4FE9EC06C95 /* HTTPServer.swift in Sources */,
+				D621AE019CDBB7920D6BACD3141A5DC9 /* Hosts.swift in Sources */,
+				EDEA1CA814D56D799B09C14F4D1D6907 /* Installer.swift in Sources */,
+				7F69BA046D73E03664EBAFBE5B93D9C1 /* JSBridge.swift in Sources */,
+				1268B0BCD51BFC2B290765FAB8876C56 /* Main.swift in Sources */,
+				B99042CD8581D692CEEC805CA2D5E694 /* Process.swift in Sources */,
+				D9B005F3DCC1CEB87B10C12D4AD3D3EB /* Store.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		38088B102B31291B20489BE56315B425 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		45CDD129D53A1843A7913FF8ACD2B154 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SiriAIUltraNative/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.neartop.siriaiultra.native;
+				PRODUCT_NAME = SiriAIUltraNative;
+			};
+			name = Debug;
+		};
+		A4C4C28F17319B679DC208723DE813E4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AF0C703093AEF0BAC467730DB8CF619C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SiriAIUltraNative/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.neartop.siriaiultra.native;
+				PRODUCT_NAME = SiriAIUltraNative;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		43A9BDDEDF114DBC38613EDE17154599 /* Build configuration list for PBXNativeTarget "SiriAIUltraNative" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				45CDD129D53A1843A7913FF8ACD2B154 /* Debug */,
+				AF0C703093AEF0BAC467730DB8CF619C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "";
+		};
+		E7C93595A461B8AD7C0AC2A83D22A6ED /* Build configuration list for PBXProject "SiriAIUltraNative" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A4C4C28F17319B679DC208723DE813E4 /* Debug */,
+				38088B102B31291B20489BE56315B425 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 87005702822167B970DA297D357FB278 /* Project object */;
+}

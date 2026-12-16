@@ -1,9 +1,9 @@
 {
 	"name": "siriaiultra",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"private": true,
 	"type": "module",
-	"description": "不依赖第三方代理客户端的 macOS Siri 本地网关：用本机 hosts + HTTPS 服务接管千问流量，复用 siri-llm 的协议逻辑调用自己的模型。",
+	"description": "旧版 Node 宿主（legacy，仅供对照）；默认实现已切换为 Native/ 下的原生 Swift 版，一键安装不再使用 Node。",
 	"bin": {
 		"siriaiultra": "bin/siriaiultra.mjs"
 	},

@@ -1,0 +1,49 @@
+name: SiriAIUltraNative
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "15.0"
+  bundleIdPrefix: com.neartop
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+targets:
+  SiriAIUltraNative:
+    type: tool
+    platform: macOS
+    sources:
+      - path: SiriAIUltraNative
+        excludes:
+          - "Info.plist"
+    info:
+      path: SiriAIUltraNative/Info.plist
+      properties:
+        CFBundleDisplayName: SiriAIUltraNative
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "2"
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        PRODUCT_NAME: SiriAIUltraNative
+        PRODUCT_BUNDLE_IDENTIFIER: com.neartop.siriaiultra.native
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: NO
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - sdk: Network.framework
+      - sdk: JavaScriptCore.framework
+      - sdk: Security.framework
+schemes:
+  SiriAIUltraNative:
+    build:
+      targets:
+        SiriAIUltraNative: all
+    run:
+      config: Debug
+    archive:
+      config: Release

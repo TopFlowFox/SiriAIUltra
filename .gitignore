@@ -4,3 +4,7 @@ node_modules/
 .tmp/
 test/.tmp/
 coverage/
+Native/build/
+Native/**/xcuserdata/
+Native/**/*.xcuserstate
+*.xcresult

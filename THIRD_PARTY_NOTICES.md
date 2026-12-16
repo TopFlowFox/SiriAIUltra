@@ -25,17 +25,20 @@ snapshot are:
 - [`第三方源码/siri-llm/NOTICE`](</Users/neartop/SiriAIUltra/第三方源码/siri-llm/NOTICE>)
 - [`第三方源码/siri-llm/licenses/NSNanoCat-util.txt`](</Users/neartop/SiriAIUltra/第三方源码/siri-llm/licenses/NSNanoCat-util.txt>)
 
-The host compatibility layer in `src/` is original to SiriAIUltra and is
-released under the project's MIT license.
+The native Swift host (`Native/SiriAIUltraNative/`) runs these unmodified
+`dist/SiriLLM.*.js` bundles in macOS's built-in JavaScriptCore framework.
+It links only system frameworks (Foundation, Network, Security,
+JavaScriptCore); no Node.js, npm module, or other third-party runtime is
+needed by the native version. The Swift host and install/restore code are
+original to SiriAIUltra and are released under the project's MIT license.
 
-## Node.js runtime copy
+## Node.js (legacy host only)
 
-macOS does not ship Node.js. On the machine where SiriAIUltra is installed
-from this checkout, `install` copies the currently running Node.js executable
-(this Mac: Node.js v24.14.0, installed by the official `org.nodejs.node.pkg`
-package) into the installed app at `runtime/node`. After that, the
-LaunchDaemon and `/usr/local/bin/siriaiultra` use the copy, not the system
-Node installation.
+The earlier Node.js host (`src/`, `bin/`, `test/`, `package.json`) is kept
+for reference only. Its installer used to copy the system Node.js executable
+(this Mac: v24.14.0, installed by the official `org.nodejs.node.pkg` package)
+into the installed app. The default one-click installer and the installed
+`/usr/local/bin/siriaiultra` now use the native Swift executable instead.
 
 Node.js is distributed under the MIT license and includes third-party
 components. See <https://github.com/nodejs/node/blob/v24.14.0/LICENSE> for
