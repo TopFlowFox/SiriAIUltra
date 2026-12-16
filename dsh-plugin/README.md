@@ -11,6 +11,9 @@ DeepSeek Harness 会话**，拿回最终回复，再按 Siri 熟悉的 SSE 格�
   `~/.dsh/siriaiultra-bridge.json`（权限 0600）里的随机令牌；不开公网端口。
 - 当前只连通文字对话。写作工具、视觉、画图还没有专门的格式转换；需要等桥接
   响应支持工具调用或图片附件后再逐步接。
+- DSH 设置里会出现「SiriAIUltra」页：可以在 **DeepSeek Harness** 和
+  **SiriAIUltra 自有模型** 之间切换 Siri 的后端，并点按钮在默认浏览器打开
+  SiriAIUltra 原来的控制面板。选自有模型后到面板的「模型」页配置，切换即时生效。
 
 安装（在 DSH 里让 agent 做，或在 DSH 的插件管理里选择本地目录）：
 

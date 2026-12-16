@@ -150,7 +150,8 @@ siriaiultra restore
 - SiriAIUltra 每次处理 Siri 请求前读这个文件并 `GET /status` 探测；通了就给本次 `SiriLLM.request.js` 的内存设置覆盖成 `Provider=relay`、`RelayURL=<base>/v1`、`RelayKey=<随机令牌>`、`RelayModel=siriaiultra-harness`、`Timeout=110`。**不写回 `SiriLLMSettings.dat`**，控制面板里原来的模型/密钥保持不动。
 - 所有 Siri 对话的提问都发给插件保存的**同一个 DeepSeek Harness 会话**：Siri 自己换会话、一小时过期、插件或 Harness 重启都不会换；只有该会话被 Harness 清掉时才新建。插件同一时间只处理一个提问，后一个排队等前一个完成，避免回复串。
 - 插件只取 Siri 请求里最后一条 user 文字送进 Harness；Harness 的最终 assistant 文字按 OpenAI 兼容响应返回，再由 `SiriLLM.request.js` 包成原来的 Siri SSE。
-- 要不用 Harness：在 DSH 里停用/卸载这个插件（或退出 DSH）→ `/status` 探测失败 → SiriAIUltra 自动回退到控制面板里已有的模型设置。停用插件不会覆盖原有设置。
+- DSH 设置里会多出「SiriAIUltra」一页：显示桥接/固定会话状态；「Siri 使用哪个后端？」可以在 **DeepSeek Harness** 和 **SiriAIUltra 自有模型** 之间即时切换；下面的「打开 SiriAIUltra 控制面板 ↗」会在默认浏览器打开现在的设置面板。选自有模型后去控制面板的「模型」页配置 Provider、API Key 和模型。切换会写进 `~/.dsh/siriaiultra-bridge.json` 的 `backend` 字段，不用重启 DSH 或 SiriAIUltra。
+- 也可以停用/卸载插件（或退出 DSH）→ `/status` 探测失败 → SiriAIUltra 自动回退到控制面板里已有的模型设置。两种方式都不会改写控制面板里保存的模型设置。
 - 当前只接文字对话：视觉、写作工具和画图还没有专门的格式/图片适配。单次等待上限约 100 秒；Harness 要工具审批或超时会取消这一轮并返回错误提示。DSH 必须一直运行着。
 
 ## 原生 Swift 结构
@@ -242,6 +243,7 @@ open Native/SiriAIUltraNative.xcodeproj
 - 安装成功后的自动打开：实际走了一遍不带 `--no-open` 的安装，日志显示 `[panel] 已在默认浏览器打开控制面板`，Safari 自动出现了一个 `https://oauth2-open.qianwen.com/siri-llm/?t=…` 的控制面板窗口。
 - 聊天记录页：`api/state` 返回 `chatHistory`（用本机一条真实 Siri 对话验证到 1 段会话，标题是用户首条消息，1 条发送、1 条回复，未含图片 base64）。Safari 实际点侧边栏的「聊天记录」按钮，页面在同一套壳里切换、选中高亮，卡片标题是发送内容，展开后显示发送/回复正文。上游测试更新到 6 个导航标签后 623 通过、0 失败、4 跳过。
 - DeepSeek Harness 桥接：在本机 DSH `0.3.0-rc.2` 安装 `siriaiultra-dsh-bridge 0.1.0` 并启用，`GET /api/siriaiultra/status` 返回 200；连续两次 `POST /api/siriaiultra/v1/chat/completions` 使用同一个 session id，第二次答出了第一次让它回复的那句话。实际发与 Siri 同构的 `POST https://prod-yabuli.qianwen.com/v1/sessions/siri-harness-e2e/responses` 返回 200，SSE 最终内容为「桥接测试成功。」，daemon.log 有 `[harness] 使用 DeepSeek Harness 会话 …`。请求前后 `SiriLLMSettings` 的 Provider 仍是 relay、RelayURL/RelayModel 没有被覆盖成 loopback/harness。
+- DSH 设置页：在 DSH Desktop 的设置侧栏实际点开「SiriAIUltra」页，显示桥接在线、固定会话已建立、后端按钮；点「SiriAIUltra 自有模型」后页面值切到 selected、`backend` 文件变为 `direct`，此时 Siri 同构请求日志只出现 `[local] request …siri-direct-e2e…` 并回答了「直连通」；切回 DeepSeek Harness 后 `backend` 为 `harness`，请求日志出现 `[harness] 使用…同一个 session…` 并回答「切回成功。」。设置页里的「打开 SiriAIUltra 控制面板 ↗」点击后 Safari 打开了「Siri 大模型」控制面板。测试结束后后端恢复为 `harness`。
 - 实测把整个托管块从 `/etc/hosts` 删掉并追加外部模拟条目：守护进程约两秒内补回托管块，外部条目完整保留。
 
 未验证的最后一环：这台 Mac 的「Siri AI.app」当前显示“Siri AI 不可用。请打开设置检查状态”，所以真实 Siri 语音/界面触发无法实测；上面是协议级验证。只要在系统设置里把 Siri AI 启用，直接对 Siri 说「问千问……」即可。

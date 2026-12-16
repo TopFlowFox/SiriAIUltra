@@ -244,9 +244,14 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
   成：`Provider=relay, RelayURL=<base>/v1, RelayKey=<token>,
   RelayModel=siriaiultra-harness, RelayFormat=openai, Timeout=110`。这是
   `JSContextBridge.invoke` 新增的 per-session override，不写 `SiriLLMSettings.dat`。
-- 探测失败（DSH 没开、插件停用、文件不存在/旧端口）就走原来的请求路径，使用
-  面板保存的模型配置。所以停用插件即可回退；没有任何 SiriAIUltra 模型配置被
-  改写。
+- `dsh-plugin/client.js` 把「SiriAIUltra」注册为 `settings.section`（order 22）：
+  通过 DSH 同源、用现有 owner 登录保护的 `/api/siriaiultra-ui/{state,backend}`
+  读状态、改 `backend`。选「自有模型」时，`HarnessBridge` 会看到 `backend=direct`
+  并跳过 overlay，走原来的请求路径使用面板里的模型；「打开 SiriAIUltra 控制面板」
+  指向 `https://oauth2-open.qianwen.com/gateway/oauth/banned`，在默认浏览器打开
+  现有面板（没有 iframe/第二套设置 UI）。`settings.section` 标签为「SiriAIUltra」。
+- 探测失败（DSH 没开、插件停用、文件不存在/旧端口）也走原来的请求路径，使用
+  面板保存的模型配置。没有任何 SiriAIUltra 模型配置被改写。
 - `siri-llm` 的 Timeout 会被 clamp 到 110 秒；桥接侧默认等待 100 秒（也接受
   `siriaiultra_timeout_ms`，5–100 秒）。超出或审批会取消当前 turn 并回错误。
 
@@ -269,5 +274,12 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
   200/12 帧 SSE，最终 content 也是「桥接测试成功。」，daemon.log 出现
   `[harness] 使用 DeepSeek Harness 会话 …`；请求后 `SiriLLMSettings` 的
   Provider 仍为 relay，RelayURL/RelayModel 没有被覆盖成 loopback/harness。
+- DSH 设置页：在 DSH Desktop 的设置侧栏实际点开「SiriAIUltra」页，显示桥接
+  在线、固定会话已建立、后端按钮；点「SiriAIUltra 自有模型」后选中状态改变，
+  discovery 文件 `backend=direct`，Siri 同构请求日志只出现 `[local] request
+  …siri-direct-e2e…`（没有 harness）并回答「直连通」；切回 DeepSeek Harness 后
+  `backend=harness`，日志出现 `[harness] 使用…同一个 session…` 并回答「切回成功。」。
+  设置页的「打开 SiriAIUltra 控制面板 ↗」点击后 Safari 打开了「Siri 大模型」。
+  测试结束后后端恢复为 `harness`。
 
 未验证：真实 Siri 语音/界面触发（本机 Siri AI 当时不可用）。

@@ -7,6 +7,9 @@ struct HarnessBridgeInfo {
 	let token: String
 	let sessionId: String?
 	let workspace: String?
+	/// `"harness"` hands Siri's requests to DSH; `"direct"` leaves the existing
+	/// SiriAIUltra model configuration in charge while the bridge stays online.
+	let backend: String
 }
 
 /// A loopback-only bridge from Siri's local HTTPS service to the DSH plugin.
@@ -63,7 +66,8 @@ enum HarnessBridge {
 				baseURL: base.hasSuffix("/") ? String(base.dropLast()) : base,
 				token: token,
 				sessionId: object["sessionId"] as? String,
-				workspace: object["workspace"] as? String
+				workspace: object["workspace"] as? String,
+				backend: (object["backend"] as? String) == "direct" ? "direct" : "harness"
 			)
 		}
 		return nil

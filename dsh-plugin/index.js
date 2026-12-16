@@ -7,6 +7,8 @@ export const name = "siriaiultra-dsh-bridge";
 export const inject = ["webServer", "sessionController"];
 
 const API_PREFIX = "/api/siriaiultra";
+const UI_PREFIX = "/api/siriaiultra-ui";
+const CONTROL_PANEL_URL = "https://oauth2-open.qianwen.com/gateway/oauth/banned";
 const BRIDGE_PROTOCOL = 1;
 const DEFAULT_WAIT_MS = 100_000;
 const MAX_BODY_BYTES = 256 * 1024;
@@ -135,6 +137,7 @@ export function apply(ctx) {
 		? previous.token
 		: randomBytes(24).toString("hex");
 	let sessionId = typeof previous.sessionId === "string" && previous.sessionId ? previous.sessionId : null;
+	let backend = previous.backend === "direct" ? "direct" : "harness";
 	let queueTail = Promise.resolve();
 	let queueDepth = 0;
 	let busy = false;
@@ -151,6 +154,7 @@ export function apply(ctx) {
 			v1Url: origin + API_PREFIX + "/v1",
 			token,
 			sessionId,
+			backend,
 			workspace,
 			profile: process.env.DSH_PROFILE ?? null,
 			pid: process.pid,
@@ -174,6 +178,37 @@ export function apply(ctx) {
 		const given = Buffer.from(typeof header === "string" ? header : "");
 		const expected = Buffer.from(`Bearer ${token}`);
 		return given.length === expected.length && timingSafeEqual(given, expected);
+	}
+
+	function setBackend(value) {
+		if (value !== "harness" && value !== "direct") {
+			throw Object.assign(new Error("backend 只能是 harness 或 direct。"), { statusCode: 400 });
+		}
+		const previousBackend = backend;
+		backend = value;
+		if (!publishDiscovery()) {
+			backend = previousBackend;
+			throw Object.assign(new Error("写入桥接状态失败。"), { statusCode: 500 });
+		}
+		console.log(`[siriaiultra-dsh-bridge] backend=${backend}`);
+		return backend;
+	}
+
+	function safeState() {
+		return {
+			ok: true,
+			bridge: "siriaiultra",
+			protocol: BRIDGE_PROTOCOL,
+			version: packageVersion,
+			backend,
+			sessionId,
+			hasSession: Boolean(sessionId),
+			busy,
+			queued: queueDepth,
+			lastAskedAt,
+			lastError,
+			controlPanelUrl: CONTROL_PANEL_URL,
+		};
 	}
 
 	async function createSession() {
@@ -312,6 +347,7 @@ export function apply(ctx) {
 					bridge: "siriaiultra",
 					protocol: BRIDGE_PROTOCOL,
 					version: packageVersion,
+					backend,
 					sessionId,
 					hasSession: Boolean(sessionId),
 					busy,
@@ -319,6 +355,15 @@ export function apply(ctx) {
 					lastAskedAt,
 					lastError,
 				});
+			}
+
+			if (route === "/backend" && req.method === "POST") {
+				try {
+					const body = JSON.parse(await readBody(req));
+					return sendJson(res, 200, { ok: true, backend: setBackend(body?.backend) });
+				} catch (error) {
+					return sendJson(res, error.statusCode ?? 400, { ok: false, error: cleanError(error) });
+				}
 			}
 
 			if (route === "/v1/models" && req.method === "GET") {
@@ -371,12 +416,45 @@ export function apply(ctx) {
 		}
 	}
 
+	/** 给 DSH 设置页用；这个路由沿用 DSH 自己的同源登录保护，不需要桥接令牌。 */
+	async function handleUi(req, res) {
+		try {
+			const pathname = (req.url ?? "").split("?")[0];
+			const route = pathname.slice(UI_PREFIX.length) || "/";
+			if (route === "/state" && req.method === "GET") {
+				return sendJson(res, 200, safeState());
+			}
+			if (route === "/backend" && req.method === "POST") {
+				let body;
+				try {
+					body = JSON.parse(await readBody(req));
+				} catch {
+					return sendJson(res, 400, { ok: false, error: "请求体不是合法 JSON。" });
+				}
+				try {
+					return sendJson(res, 200, { ok: true, backend: setBackend(body?.backend) });
+				} catch (error) {
+					return sendJson(res, error.statusCode ?? 400, { ok: false, error: cleanError(error) });
+				}
+			}
+			return sendJson(res, 404, { ok: false, error: "Not found" });
+		} catch (error) {
+			console.error(`[siriaiultra-dsh-bridge] ui route error: ${cleanError(error)}`);
+			return sendJson(res, 500, { ok: false, error: cleanError(error) });
+		}
+	}
+
 	ctx.effect(() => {
 		const disposeRoute = ctx.webServer.register({
 			kind: "prefix",
 			path: API_PREFIX,
 			auth: "anonymous",
 			handler: handle,
+		});
+		const disposeUiRoute = ctx.webServer.register({
+			kind: "prefix",
+			path: UI_PREFIX,
+			handler: handleUi,
 		});
 		let retry = null;
 		if (!publishDiscovery()) {
@@ -389,6 +467,7 @@ export function apply(ctx) {
 		return () => {
 			if (retry) clearInterval(retry);
 			disposeRoute();
+			disposeUiRoute();
 		};
 	});
 }

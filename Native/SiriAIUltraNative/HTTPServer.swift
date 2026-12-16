@@ -391,7 +391,7 @@ final class HTTPService {
 			return serveStoredImage(path)
 		}
 		if host == Const.siriHost, matches("^/v1/sessions/(?:[\\w-]+/)?responses(?:\\?.*)?$", pathWithQuery) {
-			if let harness = HarnessBridge.discover(), await HarnessBridge.isHealthy(harness) {
+			if let harness = HarnessBridge.discover(), harness.backend == "harness", await HarnessBridge.isHealthy(harness) {
 				logInfo("[harness] 使用 DeepSeek Harness 会话 \(harness.sessionId ?? "(尚未建立)")")
 				if let overlay = HarnessBridge.settingsOverlay(harness, current: store.read("SiriLLMSettings")) {
 					return await invoke("SiriLLM.request.js", timeout: 125, url: absolute, request: request, storeOverrides: ["SiriLLMSettings": overlay])
