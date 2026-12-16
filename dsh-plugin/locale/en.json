@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SiriAIUltra bridge",
+    "description": "Send Siri questions to one persistent DeepSeek Harness session and return its final reply to Siri."
+  }
+}

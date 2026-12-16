@@ -199,6 +199,57 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
 注意：这不是永久聊天归档，而是现有的本地临时会话；若要长期记录，需要另加
 归档和清理机制。
 
+## DeepSeek Harness 桥接（`dsh-plugin/`）
+
+桥接把「Siri 原生接入千问」和「DSH 的模型/agent」接起来，但不改 Siri 的 JS 协议：
+`SiriLLM.request.js` 仍按原来的 OpenAI 兼容 Relay 调用并生成 Siri SSE，只是模型
+不再去用户配置的服务商，而是去本机 DSH 插件的 `/api/siriaiultra/v1/chat/completions`。
+
+### DSH 侧插件
+
+- 包名为 `siriaiultra-dsh-bridge`，`inject = ['webServer', 'sessionController']`，
+  `cordis.patch.yml` 插入一条 Host row。插件在 DSH 已有 webServer 上注册
+  `kind:"prefix", path:"/api/siriaiultra", auth:"anonymous"`（匿名路由自身再用每次
+  启动的随机 Bearer token 校验，所以无令牌拿不到；路由必须显式匿名，root
+  daemon 没有 DSH 浏览器 cookie）。
+- 启动时把 `{bridge, protocol:1, origin, baseUrl, v1Url, token, sessionId,
+  workspace, pid,…}` 原子写入 `$DSH_HOME/siriaiultra-bridge.json`（默认
+  `~/.dsh/`，0600）。`sessionId` 不变；token 首次随机，之后重用。
+- `/status` 给 SiriAIUltra 的探测用，`/v1/models` 提供虚拟模型名，
+  `/v1/chat/completions` 取 `messages` 里最后一条 `role:"user"` 的文本。Siri
+  自己的 `SiriLLMSessions` 上下文和 system prompt 不送进 Harness，避免两边
+  重复记忆；Harness 的 session log 是唯一上下文来源。
+- 会话：第一次没有 sessionId 时用 `sessionController.create({cwd:
+  $DSH_HOME/siriaiultra-workspace})` 建，存回发现文件；以后都复用同一个。先
+  `state({sessionId})` 拿 cursor，再 `prompt({requestId, sessionId, mode:"queue",
+  content:[{type:"text",text}]})`，然后 `wait({sessionId, afterSeq: cursor,
+  timeoutMs, maxMessages:8})` 到 `reason:"idle"`。`wait.output.records` 是最新在
+  前的 assistant message；取第一条含 `content[].type==="text"` 的正文作为最终
+  回复。`input-required` 说明 DSH 需要审批/提问，立刻 `cancel` 并报错给 Siri；超时也
+  `cancel`。所有 ask 串在一个 Promise 队列里，保证同一会话一次只有一个 prompt。
+- 回复转成普通 `choices[0].message.content` OpenAI JSON，`siri-llm` 的现有
+  `extractReply` 会把它包进原来的 SSE。没有工具调用和流式响应，所以写作/画图
+  这些依赖特定输出格式的 Siri 功能暂不保证；视觉要等把图片转成 DSH 的
+  `prompt.content` 图片 part 后再接。
+
+### SiriAIUltra 侧
+
+- `HarnessBridge.swift` 从 `SIRIAIULTRA_DSH_BRIDGE_FILE`、`DSH_HOME`、当前控制台
+  用户的 `~/.dsh/`、`/Users/*/.dsh/` 等候选位置读取发现文件；只接受
+  `http://127.0.0.1|localhost|::1:<port>/api/siriaiultra...`（回环限制，避免被
+  本机别的文件指向外部）。
+- 每次 Siri request route 看到候选后，用 `URLSession` 1.5 秒超时请求
+  `/status`，并核对 `bridge=siriaiultra` 和 `protocol=1`。通了才把本次 JS 调用
+  的 `$persistentStore.read("SiriLLMSettings")` 用一个 `storeOverrides` 闭包覆盖
+  成：`Provider=relay, RelayURL=<base>/v1, RelayKey=<token>,
+  RelayModel=siriaiultra-harness, RelayFormat=openai, Timeout=110`。这是
+  `JSContextBridge.invoke` 新增的 per-session override，不写 `SiriLLMSettings.dat`。
+- 探测失败（DSH 没开、插件停用、文件不存在/旧端口）就走原来的请求路径，使用
+  面板保存的模型配置。所以停用插件即可回退；没有任何 SiriAIUltra 模型配置被
+  改写。
+- `siri-llm` 的 Timeout 会被 clamp 到 110 秒；桥接侧默认等待 100 秒（也接受
+  `siriaiultra_timeout_ms`，5–100 秒）。超出或审批会取消当前 turn 并回错误。
+
 ## 已验证的路径
 
 - 原生 Xcode 构建（Xcode 自动创建的 scheme，`BuildProject` 通过）。
@@ -211,5 +262,12 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
 - 面板「聊天记录」：`state.chatHistory` 给出按会话分组的数据；Safari 里点侧栏
   「聊天记录」后标题/高亮与其他页面一致，卡片标题为第一条用户消息，展开可见
   发送和回复正文，没有跳到二级页面。
+- DeepSeek Harness 桥接：本机 DSH 安装并启用 `siriaiultra-dsh-bridge` 后，
+  `/api/siriaiultra/status` 200；两次 `/v1/chat/completions` 返回同一个固定
+  sessionId，第二次答出了第一次让它回复的「桥接测试成功。」。通过本机
+  HTTPS 发同构 Siri 请求 `POST /v1/sessions/siri-harness-e2e/responses` 得到
+  200/12 帧 SSE，最终 content 也是「桥接测试成功。」，daemon.log 出现
+  `[harness] 使用 DeepSeek Harness 会话 …`；请求后 `SiriLLMSettings` 的
+  Provider 仍为 relay，RelayURL/RelayModel 没有被覆盖成 loopback/harness。
 
 未验证：真实 Siri 语音/界面触发（本机 Siri AI 当时不可用）。

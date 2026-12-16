@@ -294,9 +294,9 @@ final class HTTPService {
 		return HTTPResponse(status: 200, headers: ["Content-Type": mime, "Cache-Control": "public, max-age=86400"], body: bytes)
 	}
 
-	private func invoke(_ bundle: String, timeout: TimeInterval, url: String, request: HTTPRequest) async -> HTTPResponse {
+	private func invoke(_ bundle: String, timeout: TimeInterval, url: String, request: HTTPRequest, storeOverrides: [String: String] = [:]) async -> HTTPResponse {
 		let jsRequest = JSHTTPRequest(url: url, method: request.method, headers: request.headers, body: request.body)
-		let result = await bridge.invoke(bundle: bundle, request: jsRequest, timeout: timeout)
+		let result = await bridge.invoke(bundle: bundle, request: jsRequest, timeout: timeout, storeOverrides: storeOverrides)
 		switch result {
 		case .success(.response(let response)):
 			return HTTPResponse(status: response.status, headers: response.headers, body: response.body)
@@ -391,6 +391,13 @@ final class HTTPService {
 			return serveStoredImage(path)
 		}
 		if host == Const.siriHost, matches("^/v1/sessions/(?:[\\w-]+/)?responses(?:\\?.*)?$", pathWithQuery) {
+			if let harness = HarnessBridge.discover(), await HarnessBridge.isHealthy(harness) {
+				logInfo("[harness] 使用 DeepSeek Harness 会话 \(harness.sessionId ?? "(尚未建立)")")
+				if let overlay = HarnessBridge.settingsOverlay(harness, current: store.read("SiriLLMSettings")) {
+					return await invoke("SiriLLM.request.js", timeout: 125, url: absolute, request: request, storeOverrides: ["SiriLLMSettings": overlay])
+				}
+				logError("[harness] 无法准备本地桥接设置，回退到已有模型设置")
+			}
 			logInfo("[local] request \(path)")
 			return await invoke("SiriLLM.request.js", timeout: 125, url: absolute, request: request)
 		}

@@ -16,6 +16,7 @@
 		9100DFA212C06478D6F2F2A2776F4436 /* JavaScriptCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 859FBBD338085047169B3D61831D9DA0 /* JavaScriptCore.framework */; };
 		97875D5C9DB63A73CC604E7E38280DA3 /* Certificates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6122338530DDA581683C00D11FE2D173 /* Certificates.swift */; };
 		A110B92B9265A62E39A827E16C21A864 /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8816A4F1F8940213F8991E5302AB1E5B /* Network.framework */; };
+		A7619398F913B49D8E8BAE1D5DA9B704 /* HarnessBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE90EF9083124FFE14C2F296519E232 /* HarnessBridge.swift */; };
 		AD306A37EBDED412442772979BEE64E6 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0B1793AD4717C35DED59323F17A7F446 /* Security.framework */; };
 		B99042CD8581D692CEEC805CA2D5E694 /* Process.swift in Sources */ = {isa = PBXBuildFile; fileRef = 572CB7F5C6594D74F9FDDDA6EB43806D /* Process.swift */; };
 		D621AE019CDBB7920D6BACD3141A5DC9 /* Hosts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C8FDD3408033D1350ADD0E1A413F87D /* Hosts.swift */; };
@@ -26,6 +27,7 @@
 /* Begin PBXFileReference section */
 		0B1793AD4717C35DED59323F17A7F446 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		0DE185221B7564EB83864756F4AD9ACE /* Main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Main.swift; sourceTree = "<group>"; };
+		2FE90EF9083124FFE14C2F296519E232 /* HarnessBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HarnessBridge.swift; sourceTree = "<group>"; };
 		30602D9F2DB25C49D22302F83C7E8F42 /* SiriAIUltraNative */ = {isa = PBXFileReference; includeInIndex = 0; path = SiriAIUltraNative; sourceTree = BUILT_PRODUCTS_DIR; };
 		4DC9DA3B43BB29A3B256CCF1FDAE00CD /* HTTPServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPServer.swift; sourceTree = "<group>"; };
 		572CB7F5C6594D74F9FDDDA6EB43806D /* Process.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Process.swift; sourceTree = "<group>"; };
@@ -69,6 +71,7 @@
 				6122338530DDA581683C00D11FE2D173 /* Certificates.swift */,
 				AFEB77EFB63A464B85B43FA8B3AFA613 /* Constants.swift */,
 				679DABBCCE73C598797E48E8BAC151A7 /* Forwarder.swift */,
+				2FE90EF9083124FFE14C2F296519E232 /* HarnessBridge.swift */,
 				9C8FDD3408033D1350ADD0E1A413F87D /* Hosts.swift */,
 				BFA9A8D201002A0116823F60AC486B06 /* HTTPCommon.swift */,
 				4DC9DA3B43BB29A3B256CCF1FDAE00CD /* HTTPServer.swift */,
@@ -159,6 +162,7 @@
 				6A090FC116FDEB0FCFB4EDBB99D51E1E /* Forwarder.swift in Sources */,
 				24D676E08AB9091F65A29A13B0A88AA8 /* HTTPCommon.swift in Sources */,
 				37F26A8B19A3217DAAA6F4FE9EC06C95 /* HTTPServer.swift in Sources */,
+				A7619398F913B49D8E8BAE1D5DA9B704 /* HarnessBridge.swift in Sources */,
 				D621AE019CDBB7920D6BACD3141A5DC9 /* Hosts.swift in Sources */,
 				EDEA1CA814D56D799B09C14F4D1D6907 /* Installer.swift in Sources */,
 				7F69BA046D73E03664EBAFBE5B93D9C1 /* JSBridge.swift in Sources */,

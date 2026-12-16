@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SiriAIUltra 桥接",
+    "description": "把 Siri 的提问转给固定的 DeepSeek Harness 会话，再把 Harness 的最终回复交回 Siri。"
+  }
+}

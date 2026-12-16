@@ -100,13 +100,13 @@ final class JSContextBridge {
 		self.store = KeyValueStore(storeDir)
 	}
 
-	func invoke(bundle: String, request: JSHTTPRequest, timeout: TimeInterval) async -> Result<JSPayload, Error> {
+	func invoke(bundle: String, request: JSHTTPRequest, timeout: TimeInterval, storeOverrides: [String: String] = [:]) async -> Result<JSPayload, Error> {
 		return await withCheckedContinuation { continuation in
 			queue.async {
 				let id = UUID()
 				let session = JSSession(
 					id: id, bundle: bundle, bundleDir: self.bundleDir, store: self.store, queue: self.queue,
-					request: request,
+					request: request, storeOverrides: storeOverrides,
 					completion: { [weak self] result in
 						self?.active.removeValue(forKey: id)
 						continuation.resume(returning: result)
@@ -125,17 +125,19 @@ private final class JSSession {
 	let context: JSContext
 	let queue: DispatchQueue
 	let store: KeyValueStore
+	let storeOverrides: [String: String]
 	let request: JSHTTPRequest
 	let completion: (Result<JSPayload, Error>) -> Void
 	var finished = false
 	var sessionURL: URLSession?
 
-	init(id: UUID, bundle: String, bundleDir: String, store: KeyValueStore, queue: DispatchQueue, request: JSHTTPRequest, completion: @escaping (Result<JSPayload, Error>) -> Void) {
+	init(id: UUID, bundle: String, bundleDir: String, store: KeyValueStore, queue: DispatchQueue, request: JSHTTPRequest, storeOverrides: [String: String] = [:], completion: @escaping (Result<JSPayload, Error>) -> Void) {
 		self.id = id
 		self.bundleName = bundle
 		self.context = JSContext()!
 		self.queue = queue
 		self.store = store
+		self.storeOverrides = storeOverrides
 		self.request = request
 		self.completion = completion
 		self.bundleDir = bundleDir
@@ -191,7 +193,8 @@ private final class JSSession {
 		context.setObject(unsafeBitCast(doneBlock, to: AnyObject.self), forKeyedSubscript: "$done" as NSString)
 
 		let storeRead: @convention(block) (String) -> String? = { [weak self] key in
-			self?.store.read(key)
+			if let override = self?.storeOverrides[key] { return override }
+			return self?.store.read(key)
 		}
 		context.setObject(unsafeBitCast(storeRead, to: AnyObject.self), forKeyedSubscript: "__siriStoreRead" as NSString)
 		let storeWrite: @convention(block) (String?, String) -> Bool = { [weak self] value, key in

@@ -15,13 +15,14 @@
 - 设置页账号名（模型名 / 余额）
 - 网页设置面板：模型、密钥、自定义服务商、提示词、测试连接、模型列表、画图测试
 - 设置面板侧边栏的「聊天记录」页：显示最近 Siri 对话的发送与回复正文
+- 可选的 DeepSeek Harness 桥接：装好仓库里的 `dsh-plugin/` 后，Siri 的提问固定转给 Harness 里的同一个会话，模型直接用 Harness 已配置的模型和密钥
 - 未命中的千问主机路径会透传回真实千问服务器
 
 ## 系统要求
 
 - macOS 27.3 或更新版本，且系统 Siri 已接入千问、Apple Intelligence 的 Siri AI 已启用。
 - 安装需要管理员授权：写 `/etc/hosts`、系统钥匙串信任和 `/Library/LaunchDaemons`。macOS 仍会要求输入 Mac 登录密码和/或触控 ID；这一步无法由任何程序静默跳过。
-- 自己的模型 API Key，或可访问的 OpenAI 兼容服务。
+- 自己的模型 API Key／可访问的 OpenAI 兼容服务，**或者** Harness 桥接（用 Harness 里已配置的模型，SiriAIUltra 面板不用再填模型）。
 - **不需要 Node.js。** 仓库的 `Native/bin/SiriAIUltraNative` 是已构建的 universal（arm64 + x86_64）Release 二进制。要从源码重新构建则需要 Xcode（见下）。
 
 ## 交互式管理（一键安装 / 卸载）
@@ -135,6 +136,23 @@ siriaiultra restore
 - 后端在 `buildView()` 里新增 `chatHistory`（`session.mjs:listConversations`），只发文字和图片占位；沿用面板现有的令牌保护，不新增公开接口。`web-client` 通过原有 `state` 接口拿到它，用原有卡片/折叠组件渲染。
 - 为做这个页面，改了 vendored 的 `web-client.mjs`、`web-api.mjs`、`session.mjs`、`web-style.mjs`，并用上游 esbuild 重新生成 `dist/SiriLLM.web.js`；原先那个独立的 `/siri-llm/history` 页面和注入脚本已经删掉。
 
+## DeepSeek Harness 桥接（可选，`dsh-plugin/`）
+
+仓库自带一个 DSH 插件：`dsh-plugin/`。它不改变 Siri 的协议，只把 `SiriLLM.request.js` 的模型调用临时指到本机 Harness 的桥接接口。模型和密钥使用 Harness 自己的设置（默认模型、预设等），SiriAIUltra 的控制面板不用再填模型。
+
+在 DSH 当前会话里，把项目路径交给 AI 执行即可：
+
+> 请把 `<项目目录>/dsh-plugin/` 作为本地 DSH 插件安装到当前 profile 并启用。
+
+也可以在 DSH 的插件管理里选择本地目录 `dsh-plugin/`。装好并启动/重载 DSH 后：
+
+- 插件在 DSH 已有的本地 Web 服务上登记 `/api/siriaiultra`，把端口、随机令牌和固定会话号写到 `~/.dsh/siriaiultra-bridge.json`（权限 600）。不另开公网端口。
+- SiriAIUltra 每次处理 Siri 请求前读这个文件并 `GET /status` 探测；通了就给本次 `SiriLLM.request.js` 的内存设置覆盖成 `Provider=relay`、`RelayURL=<base>/v1`、`RelayKey=<随机令牌>`、`RelayModel=siriaiultra-harness`、`Timeout=110`。**不写回 `SiriLLMSettings.dat`**，控制面板里原来的模型/密钥保持不动。
+- 所有 Siri 对话的提问都发给插件保存的**同一个 DeepSeek Harness 会话**：Siri 自己换会话、一小时过期、插件或 Harness 重启都不会换；只有该会话被 Harness 清掉时才新建。插件同一时间只处理一个提问，后一个排队等前一个完成，避免回复串。
+- 插件只取 Siri 请求里最后一条 user 文字送进 Harness；Harness 的最终 assistant 文字按 OpenAI 兼容响应返回，再由 `SiriLLM.request.js` 包成原来的 Siri SSE。
+- 要不用 Harness：在 DSH 里停用/卸载这个插件（或退出 DSH）→ `/status` 探测失败 → SiriAIUltra 自动回退到控制面板里已有的模型设置。停用插件不会覆盖原有设置。
+- 当前只接文字对话：视觉、写作工具和画图还没有专门的格式/图片适配。单次等待上限约 100 秒；Harness 要工具审批或超时会取消这一轮并返回错误提示。DSH 必须一直运行着。
+
 ## 原生 Swift 结构
 
 ```text
@@ -147,6 +165,7 @@ Native/
     Certificates.swift     LibreSSL 生成 CA、服务器证书、p12 identity
     Hosts.swift            hosts 标记块解析
     HTTPServer.swift       NWListener TLS 服务、HTTP/1.1 解析、路由、图片返回
+    HarnessBridge.swift    发现 DSH 插件、探测 /status、给一次请求覆盖 Relay 设置
     Forwarder.swift        dig 公共 DNS + NWConnection TLS 透传未命中路径
     JSBridge.swift         JavaScriptCore 宿主（$request / $done / $persistentStore / $httpClient）
     Store.swift            与 siri-llm 兼容的键值文件存储
@@ -154,6 +173,7 @@ Native/
     Process.swift          子进程、日志、文件工具
     Constants.swift        主机名、路径、常量
   bin/SiriAIUltraNative   构建好的 universal Release 可执行文件
+  dsh-plugin/             DSH 宿主插件：本地桥接接口、固定会话、状态/排队
 ```
 
 原生服务只监听 `127.0.0.1:443`，对外不开放端口。TLS identity 从 `var/certs/identity.p12` 用 `SecPKCS12Import(kSecImportToMemoryOnly=true)` 读取到进程内存，不额外导入钥匙串。
@@ -221,6 +241,7 @@ open Native/SiriAIUltraNative.xcodeproj
 - 在 Safari 实际打开设置页，点过新开关（可访问性状态 `AXSwitch=1` + 文案更新）；接口不带 token 返回 401。开关“开”走完整卸载/重装后，`saved` 列表完整恢复；开关“关”再卸载后，日志显示“控制面板的‘卸载后保留密钥’已关闭”，重装后 `saved=[]` 且开关仍保持关闭。测试结束后已把开关恢复为默认开启。
 - 安装成功后的自动打开：实际走了一遍不带 `--no-open` 的安装，日志显示 `[panel] 已在默认浏览器打开控制面板`，Safari 自动出现了一个 `https://oauth2-open.qianwen.com/siri-llm/?t=…` 的控制面板窗口。
 - 聊天记录页：`api/state` 返回 `chatHistory`（用本机一条真实 Siri 对话验证到 1 段会话，标题是用户首条消息，1 条发送、1 条回复，未含图片 base64）。Safari 实际点侧边栏的「聊天记录」按钮，页面在同一套壳里切换、选中高亮，卡片标题是发送内容，展开后显示发送/回复正文。上游测试更新到 6 个导航标签后 623 通过、0 失败、4 跳过。
+- DeepSeek Harness 桥接：在本机 DSH `0.3.0-rc.2` 安装 `siriaiultra-dsh-bridge 0.1.0` 并启用，`GET /api/siriaiultra/status` 返回 200；连续两次 `POST /api/siriaiultra/v1/chat/completions` 使用同一个 session id，第二次答出了第一次让它回复的那句话。实际发与 Siri 同构的 `POST https://prod-yabuli.qianwen.com/v1/sessions/siri-harness-e2e/responses` 返回 200，SSE 最终内容为「桥接测试成功。」，daemon.log 有 `[harness] 使用 DeepSeek Harness 会话 …`。请求前后 `SiriLLMSettings` 的 Provider 仍是 relay、RelayURL/RelayModel 没有被覆盖成 loopback/harness。
 - 实测把整个托管块从 `/etc/hosts` 删掉并追加外部模拟条目：守护进程约两秒内补回托管块，外部条目完整保留。
 
 未验证的最后一环：这台 Mac 的「Siri AI.app」当前显示“Siri AI 不可用。请打开设置检查状态”，所以真实 Siri 语音/界面触发无法实测；上面是协议级验证。只要在系统设置里把 Siri AI 启用，直接对 Siri 说「问千问……」即可。
