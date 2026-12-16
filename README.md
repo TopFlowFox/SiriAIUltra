@@ -224,6 +224,13 @@ hosts、LaunchDaemon、系统信任、`/usr/local/bin/siriaiultra` 和
 所以系统的真实 Siri 语音/界面触发还没有验证；上面的请求是用和 Siri 同构的
 HTTPS 请求直接打到已安装服务的。
 
+之后又验证了自带 Node 运行时的版本：launchd 的 `ProgramArguments` 指向
+`/Library/Application Support/SiriAIUltra/app/runtime/node`；把 `PATH` 限制为
+`/usr/bin:/bin:/usr/sbin:/sbin`（没有 `/usr/local/bin/node`）后，
+`/usr/local/bin/siriaiultra version` 仍输出 `0.1.0`，`siriaiultra restore` 也成功
+走完了清理流程。当前本机保留的是安装后的可用状态（模型 API Key 需要你在设置
+面板里填）。
+
 ## 边界和已知风险
 
 - **依赖 macOS 的千问 Siri 链路**：如果以后系统改了主机名、User-Agent、请求/响应
