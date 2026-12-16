@@ -148,7 +148,7 @@ siriaiultra restore
 
 - 插件在 DSH 已有的本地 Web 服务上登记 `/api/siriaiultra`，把端口、随机令牌和固定会话号写到 `~/.dsh/siriaiultra-bridge.json`（权限 600）。不另开公网端口。
 - SiriAIUltra 每次处理 Siri 请求前读这个文件并 `GET /status` 探测；通了就给本次 `SiriLLM.request.js` 的内存设置覆盖成 `Provider=relay`、`RelayURL=<base>/v1`、`RelayKey=<随机令牌>`、`RelayModel=siriaiultra-harness`、`Timeout=110`。**不写回 `SiriLLMSettings.dat`**，控制面板里原来的模型/密钥保持不动。
-- 所有 Siri 对话的提问都发给插件保存的**同一个 DeepSeek Harness 会话**：Siri 自己换会话、一小时过期、插件或 Harness 重启都不会换；只有该会话被 Harness 清掉时才新建。插件同一时间只处理一个提问，后一个排队等前一个完成，避免回复串。
+- 所有 Siri 对话的提问都发给插件保存的**同一个 DeepSeek Harness 会话**：Siri 自己换会话、一小时过期、插件或 Harness 重启都不会换。如果这个会话在 Harness 里被**删除或归档**，下一次 Siri 提问（Harness 模式下）会自动新建一个并继续固定使用新会话，不会默默回到旧会话。插件同一时间只处理一个提问，后一个排队等前一个完成，避免回复串。
 - 插件只取 Siri 请求里最后一条 user 文字送进 Harness；Harness 的最终 assistant 文字按 OpenAI 兼容响应返回，再由 `SiriLLM.request.js` 包成原来的 Siri SSE。
 - DSH 设置里会多出「SiriAIUltra」一页：显示桥接/固定会话状态；「Siri 使用哪个后端？」可以在 **DeepSeek Harness** 和 **SiriAIUltra 自有模型** 之间即时切换；下面的「打开 SiriAIUltra 控制面板 ↗」会在默认浏览器打开现在的设置面板。选自有模型后去控制面板的「模型」页配置 Provider、API Key 和模型。切换会写进 `~/.dsh/siriaiultra-bridge.json` 的 `backend` 字段，不用重启 DSH 或 SiriAIUltra。
 - 也可以停用/卸载插件（或退出 DSH）→ `/status` 探测失败 → SiriAIUltra 自动回退到控制面板里已有的模型设置。两种方式都不会改写控制面板里保存的模型设置。

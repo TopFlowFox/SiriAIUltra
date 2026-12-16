@@ -227,6 +227,11 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
   前的 assistant message；取第一条含 `content[].type==="text"` 的正文作为最终
   回复。`input-required` 说明 DSH 需要审批/提问，立刻 `cancel` 并报错给 Siri；超时也
   `cancel`。所有 ask 串在一个 Promise 队列里，保证同一会话一次只有一个 prompt。
+- 自动换会话：`existingOrCreate` 先看 `ctx.workspaceRegistry.archivedSessionIds`
+  是否含旧 id（归档的 Session 虽还能 `state`，但 `agent/pre-step` 会被
+  ArchivedSessionGate 拒绝，不能继续跑）；如果归档，或者 `state` 报
+  `session/not-found`（被删），就清掉 sessionId、重新 `create`，写回发现文件。
+  所以删除和归档都只影响刚才那段记忆，下一次 Harness 模式 Siri 提问自动接上新会话。
 - 回复转成普通 `choices[0].message.content` OpenAI JSON，`siri-llm` 的现有
   `extractReply` 会把它包进原来的 SSE。没有工具调用和流式响应，所以写作/画图
   这些依赖特定输出格式的 Siri 功能暂不保证；视觉要等把图片转成 DSH 的

@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 export const name = "siriaiultra-dsh-bridge";
-export const inject = ["webServer", "sessionController"];
+export const inject = ["webServer", "sessionController", "workspaceRegistry"];
 
 const API_PREFIX = "/api/siriaiultra";
 const UI_PREFIX = "/api/siriaiultra-ui";
@@ -229,6 +229,12 @@ export function apply(ctx) {
 	}
 
 	async function existingOrCreate(signal) {
+		if (sessionId) {
+			if (ctx.workspaceRegistry.archivedSessionIds.includes(sessionId)) {
+				sessionId = null;
+				publishDiscovery();
+			}
+		}
 		if (sessionId) {
 			const state = await stateOf(sessionId, signal);
 			if (state) return { id: sessionId, cursor: state.cursor };

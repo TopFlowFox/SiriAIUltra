@@ -34,8 +34,10 @@ window.__ModuleLoader__.load({
         font: 'inherit',
       },
       optionActive: {
-        borderColor: 'var(--dsw-alias-brand-primary)',
-        background: 'var(--dsw-alias-bg-layer-2)',
+        borderColor: 'transparent',
+        // DSH's dark theme brand token is near-white, so use a literal blue
+        // tint for the selected option to make the two choices unmistakable.
+        background: 'rgba(59, 130, 246, 0.22)',
       },
       optionTitle: { fontSize: 13.5, fontWeight: 600 },
       optionSub: { fontSize: 12, lineHeight: 1.55, color: 'var(--dsw-alias-label-secondary)', marginTop: 3 },
@@ -67,6 +69,7 @@ window.__ModuleLoader__.load({
     function Option({ active, disabled, title, sub, onClick }) {
       return h('button', {
         type: 'button',
+        className: 'siriaiultra-option',
         'aria-pressed': active ? 'true' : 'false',
         disabled,
         onClick,
@@ -119,7 +122,7 @@ window.__ModuleLoader__.load({
       const busy = Boolean(state && state.busy)
       return h('div', { style: S.page },
         h('style', null,
-          '.siriaiultra-open:hover{text-decoration:underline!important}.siriaiultra-option:not(:disabled):hover{border-color:var(--dsw-alias-border-l2)!important}'),
+          '.siriaiultra-open:hover{text-decoration:underline!important}.siriaiultra-option:not(:disabled):hover{border-color:var(--dsw-alias-border-l2)!important}.siriaiultra-option:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}'),
         h('h2', { style: S.heading }, 'SiriAIUltra'),
         h('p', { style: S.lead }, 'Siri 的提问默认交给 Harness。想改用 SiriAIUltra 自己的服务商和模型时，在这里切到「SiriAIUltra 自有模型」，再打开控制面板的「模型」页配置。'),
 
