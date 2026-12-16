@@ -11,8 +11,11 @@ const UI_PREFIX = "/api/siriaiultra-ui";
 const CONTROL_PANEL_URL = "https://oauth2-open.qianwen.com/gateway/oauth/banned";
 const BRIDGE_PROTOCOL = 1;
 const DEFAULT_WAIT_MS = 100_000;
-const MAX_BODY_BYTES = 256 * 1024;
+// The Swift TLS front door allows 16 MB request bodies. Siri screenshots
+// travel here as base64 data URLs, so the bridge must accept the same size.
+const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const MAX_TEXT_CHARS = 60_000;
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
 let packageVersion = "0.0.0";
 try {
@@ -48,26 +51,47 @@ function readBody(req, limit = MAX_BODY_BYTES) {
 	});
 }
 
-/** Only the text from the final user message is sent to Harness; DSH owns conversation memory. */
-function textFromContent(content) {
-	if (typeof content === "string") return content;
-	if (!Array.isArray(content)) return "";
-	return content
-		.map(part => {
-			if (typeof part === "string") return part;
-			if (part && (part.type === "text" || part.type === "input_text") && typeof part.text === "string") return part.text;
-			return "";
-		})
-		.filter(Boolean)
-		.join("\n");
+/** Convert one OpenAI-style image data URL into the image part DSH's prompt API accepts. */
+function imagePartFromUrl(url) {
+	if (typeof url !== "string") return null;
+	const match = /^data:([^;,]+);base64,([\s\S]+)$/.exec(url);
+	if (!match) return null;
+	let mediaType = match[1].trim().toLowerCase();
+	if (mediaType === "image/jpg" || mediaType === "image/pjpeg") mediaType = "image/jpeg";
+	if (!IMAGE_TYPES.has(mediaType)) return null;
+	const data = match[2].replace(/\s+/g, "");
+	return data ? { type: "image", mediaType, data, name: "Siri screenshot" } : null;
 }
 
-function latestUserText(body) {
-	if (!Array.isArray(body?.messages)) return "";
-	for (let i = body.messages.length - 1; i >= 0; i -= 1) {
-		if (body.messages[i]?.role === "user") return textFromContent(body.messages[i].content).trim();
+/** Keep the final user's text and image parts in order. DSH owns the conversation memory. */
+export function contentFromMessage(content) {
+	if (typeof content === "string") return content.trim() ? [{ type: "text", text: content.trim() }] : [];
+	if (!Array.isArray(content)) return [];
+	const parts = [];
+	for (const part of content) {
+		if (typeof part === "string") {
+			if (part.trim()) parts.push({ type: "text", text: part.trim() });
+			continue;
+		}
+		if (part && (part.type === "text" || part.type === "input_text") && typeof part.text === "string") {
+			if (part.text.trim()) parts.push({ type: "text", text: part.text.trim() });
+			continue;
+		}
+		if (part && (part.type === "image_url" || part.type === "input_image")) {
+			const url = typeof part.image_url === "string" ? part.image_url : part.image_url?.url;
+			const image = imagePartFromUrl(url);
+			if (image) parts.push(image);
+		}
 	}
-	return "";
+	return parts;
+}
+
+export function latestUserContent(body) {
+	if (!Array.isArray(body?.messages)) return [];
+	for (let i = body.messages.length - 1; i >= 0; i -= 1) {
+		if (body.messages[i]?.role === "user") return contentFromMessage(body.messages[i].content);
+	}
+	return [];
 }
 
 function assistantText(record) {
@@ -254,7 +278,7 @@ export function apply(ctx) {
 	}
 
 	/** One prompt at a time, always in the same DSH Session. */
-	async function askHarness(text, waitMs) {
+	async function askHarness(content, waitMs) {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), waitMs);
 		const signal = controller.signal;
@@ -267,7 +291,7 @@ export function apply(ctx) {
 					requestId: randomUUID(),
 					sessionId: session.id,
 					mode: "queue",
-					content: [{ type: "text", text }],
+					content,
 				}, signal);
 			} catch (error) {
 				if (!isMissingSession(error)) throw error;
@@ -280,7 +304,7 @@ export function apply(ctx) {
 					requestId: randomUUID(),
 					sessionId: session.id,
 					mode: "queue",
-					content: [{ type: "text", text }],
+					content,
 				}, signal);
 			}
 
@@ -318,13 +342,13 @@ export function apply(ctx) {
 		}
 	}
 
-	function enqueueAsk(text, waitMs) {
+	function enqueueAsk(content, waitMs) {
 		queueDepth += 1;
 		const result = queueTail.then(async () => {
 			busy = true;
 			lastAskedAt = Date.now();
 			try {
-				const reply = await askHarness(text, waitMs);
+				const reply = await askHarness(content, waitMs);
 				lastError = null;
 				return reply;
 			} catch (error) {
@@ -392,14 +416,15 @@ export function apply(ctx) {
 				} catch {
 					return sendJson(res, 400, { error: { message: "请求体不是合法 JSON。" } });
 				}
-				const text = latestUserText(body);
-				if (!text) return sendJson(res, 400, { error: { message: "没有找到用户消息。" } });
-				if (text.length > MAX_TEXT_CHARS) return sendJson(res, 413, { error: { message: "用户消息太长，超过 60000 字。" } });
+				const content = latestUserContent(body);
+				if (!content.length) return sendJson(res, 400, { error: { message: "没有找到用户消息。" } });
+				const textLength = content.reduce((sum, part) => sum + (part.type === "text" ? part.text.length : 0), 0);
+				if (textLength > MAX_TEXT_CHARS) return sendJson(res, 413, { error: { message: "用户消息太长，超过 60000 字。" } });
 				if (body?.stream === true) return sendJson(res, 400, { error: { message: "SiriAIUltra 桥接目前只支持非流式回复。" } });
 
 				const waitMs = normalizeTimeout(body?.siriaiultra_timeout_ms);
 				try {
-					const reply = await enqueueAsk(text, waitMs);
+					const reply = await enqueueAsk(content, waitMs);
 					return sendJson(res, 200, {
 						id: `chatcmpl-${randomUUID()}`,
 						object: "chat.completion",
