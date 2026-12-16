@@ -301,6 +301,12 @@ func install(_ layout: Layout = defaultLayout, settings: [String: String] = [:],
 			try ensureDirectory(layout.appDir, mode: 0o755)
 		}
 		try ensureDirectory(layout.resourcesDir, mode: 0o755)
+		let expectedResourceNames = Set(loaded.map { $0.0 })
+		if let existingResources = try? fm.contentsOfDirectory(atPath: layout.resourcesDir) {
+			for name in existingResources where name.hasSuffix(".js") && !expectedResourceNames.contains(name) {
+				try? fm.removeItem(atPath: layout.resourcesDir + "/" + name)
+			}
+		}
 		for (name, data) in loaded {
 			try writeReplacing(layout.resourcesDir + "/" + name, data, mode: 0o644)
 		}
@@ -333,7 +339,7 @@ func install(_ layout: Layout = defaultLayout, settings: [String: String] = [:],
 		try writeTextPreservingFile(layout.hostsFile, try applyManagedHostsBlock(hostsBefore))
 		flushDNS()
 		if restoreSettingsFromVault(layout) {
-			logInfo("[settings] 已从上次卸载保留的备份加载 SiriLLMSettings")
+			logInfo("[settings] 已从上次卸载保留的备份加载 SiriAIUltraSettings")
 		}
 		seedSettings(layout, settings)
 		try writeLaunchdPlist(layout)

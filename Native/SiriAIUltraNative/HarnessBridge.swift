@@ -14,7 +14,7 @@ struct HarnessBridgeInfo {
 
 /// A loopback-only bridge from Siri's local HTTPS service to the DSH plugin.
 /// The bridge talks the ordinary OpenAI-compatible Relay format, so the existing
-/// `SiriLLM.request.js` keeps building the Siri SSE response.
+/// `SiriAIUltra.request.js` keeps building the Siri SSE response.
 enum HarnessBridge {
 	static let discoveryName = "siriaiultra-bridge.json"
 	private static let bridgeProtocol = 1

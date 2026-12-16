@@ -25,10 +25,10 @@
    `SecPKCS12Import` + `kSecImportToMemoryOnly` 导入。
 3. 每条 `NWConnection` 有独立的串行队列和 `ClientConnection`，解析 HTTP/1.1
    请求后按主机 + 路径分类：
-   - `/v1/sessions/(可选会话)/responses` → `SiriLLM.request.js`
-   - `/gateway/oauth2/me` → `SiriLLM.account.js`
-   - `/gateway/oauth/banned` / `/siri-llm/**` → `SiriLLM.web.js`
-   - 本地图片路径 → Swift 从 `SiriLLMImage_<id>` 读取分块并 base64 解码
+   - `/v1/sessions/(可选会话)/responses` → `SiriAIUltra.request.js`
+   - `/gateway/oauth2/me` → `SiriAIUltra.account.js`
+   - `/gateway/oauth/banned` / `/siri-llm/**` → `SiriAIUltra.web.js`
+   - 本地图片路径 → Swift 从 `SiriAIUltraImage_<id>` 读取分块并 base64 解码
    - 其他路径 → `UpstreamForwarder` 透传
 4. 每次 JSCore 调用使用独立 `JSContext`，运行在同一个串行队列上。`$done(payload)`
    的 block 把 payload 转为 Swift `JSHTTPResponse`；`{}` 表示放行透传。
@@ -57,7 +57,7 @@
 保存的 JS 回调函数继续执行 Promise 链。
 
 请求体与响应体的转换全部在 Swift 中完成，不经过 Node。`$argument` 是写死的
-siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键中并由上游
+siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriAIUltraSettings` 键中并由上游
 `loadArgs()` 合并，与上游参数/设置面板模型一致。
 
 ## 系统集成
@@ -67,7 +67,7 @@ siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键�
 - root: `/Library/Application Support/SiriAIUltra`
 - app: `<root>/app/SiriAIUltraNative` + `<root>/app/resources/`
 - state: `<root>/var/store/`
-- 设置保留: `/Library/Application Support/SiriAIUltra.settings/SiriLLMSettings.dat`
+- 设置保留: `/Library/Application Support/SiriAIUltra.settings/SiriAIUltraSettings.dat`
 - certs: `<root>/var/certs/` (`ca.pem`, `ca.key`, `server.pem`, `server.key`, `identity.p12`)
 - hosts 原文: `<root>/var/hosts.original`
 - plist: `/Library/LaunchDaemons/com.neartop.siriaiultra.plist`
@@ -87,45 +87,45 @@ siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键�
 `install --no-open` 可跳过这次自动打开。
 
 `restore` 依次停服务、删 plist、恢复 hosts、删信任/证书、删 CLI，再按面板的
-保留开关决定是否把 `SiriLLMSettings` 复制到独立的 settings vault，然后删整个
+保留开关决定是否把 `SiriAIUltraSettings` 复制到独立的 settings vault，然后删整个
 root，并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已不存在。
 
 ## 卸载后保留密钥（面板可开关）
 
-用户要求：卸载 / 重装不能丢掉面板里保存的模型与 API Key。`SiriLLMSettings`
+用户要求：卸载 / 重装不能丢掉面板里保存的模型与 API Key。`SiriAIUltraSettings`
 是上游的唯一设置键，所以只保留它，不保留会话、图片、面板 token、证书等。
 
 - 设置面板「设置」页新增卡片「卸载后保留设置与密钥」，默认开启。卡片是
   `HTTPService.injectRetentionToggle` 在上游面板 HTML 末尾注入的一段带 CSP nonce
   的 `<script>`，通过 MutationObserver 在进入设置页时追加 DOM，不修改上游
-  `SiriLLM.web.js` 构建产物。开关状态放在
+  `SiriAIUltra.web.js` 构建产物。开关状态放在
   `/Library/Application Support/SiriAIUltra.settings/KeepSettingsOnUninstall.dat`
-  （`"1"`/`"0"`，独立于 `SiriLLMSettings.dat`）。
+  （`"1"`/`"0"`，独立于 `SiriAIUltraSettings.dat`）。
 - 卸载时（`restore`，不带 `--purge-settings` 且开关为开）如果 store 里有
-  `SiriLLMSettings`，用同一个 `KeyValueStore` 格式写到
-  `/Library/Application Support/SiriAIUltra.settings/SiriLLMSettings.dat`；
+  `SiriAIUltraSettings`，用同一个 `KeyValueStore` 格式写到
+  `/Library/Application Support/SiriAIUltra.settings/SiriAIUltraSettings.dat`；
   这个目录在 root 应用目录之外，独立 700/600 权限。
-- 开关关闭时 `restore` 不写这份 `SiriLLMSettings.dat`，并在日志里说明
+- 开关关闭时 `restore` 不写这份 `SiriAIUltraSettings.dat`，并在日志里说明
   “控制面板的“卸载后保留密钥”已关闭：卸载时不保留模型设置和密钥”。开关本身
   保留，所以重装后仍是关闭状态，直到用户在面板里重新打开。
 - 重新安装时 `restoreSettingsFromVault` 只在 store 没有设置时读回 vault 的 JSON
-  对象，写回 `store/SiriLLMSettings.dat`，成功后只删 `SiriLLMSettings.dat`，保留
+  对象，写回 `store/SiriAIUltraSettings.dat`，成功后只删 `SiriAIUltraSettings.dat`，保留
   `KeepSettingsOnUninstall.dat`。随后才应用 CLI `--set` / `--provider` 等参数；
   普通“覆盖安装 / 更新”store 本来就在，不碰 vault。
 - 失败安装的回滚也走 `restore`，不会把现有 vault 覆盖成空文件（只有当前 store
   有设置才写 vault）。
 - 菜单 `4` / `restore --purge-settings` 会删除 vault，作为真正的彻底卸载。
 
-因为 `SiriLLMSettings.dat` 是明文 JSON，仍放在 root-only 路径里；API Key 的
-保护边界和安装态一致。install 成功后只移走 `SiriLLMSettings.dat`，所以不会留下
+因为 `SiriAIUltraSettings.dat` 是明文 JSON，仍放在 root-only 路径里；API Key 的
+保护边界和安装态一致。install 成功后只移走 `SiriAIUltraSettings.dat`，所以不会留下
 旧设置副本；“已清空设置后又被旧 vault 复活”的问题不会发生。关闭开关时
-`setKeepSettingsOnUninstall` 会立刻删掉旧 `SiriLLMSettings.dat`。
+`setKeepSettingsOnUninstall` 会立刻删掉旧 `SiriAIUltraSettings.dat`。
 
 ### 面板开关接口
 
 `POST /siri-llm/api/siriaiultra-retention` 由 Swift 在进入 JS 之前直接处理，
 与上游面板 API 一样检查 `Sec-Fetch-Site: same-origin` 和 `X-Siri-Token`（对比
-`SiriLLMPanelToken` 里的令牌与 t 时间戳，2 小时有效）。body 为空/`{}` 读状态，
+`SiriAIUltraPanelToken` 里的令牌与 t 时间戳，2 小时有效）。body 为空/`{}` 读状态，
 `{"keep":true|false}` 写状态；响应只有 `{"ok":true,"keep":true|false}`，从不返回
 任何 API Key 或设置值。前端脚本只用这个接口切开关，不读上游设置内容。
 
@@ -167,14 +167,14 @@ root，并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已
 
 ## 侧边栏「聊天记录」页
 
-上游的 `SiriLLMSessions` 存了追问用的最近对话（最多 6 段、每段 24 条、24k 字，
+上游的 `SiriAIUltraSessions` 存了追问用的最近对话（最多 6 段、每段 24 条、24k 字，
 约 1 小时过期），但上游设置面板原本只把请求的元数据（时间、模型、耗时、字数）
 放在「最近请求」里，没有正文。现在它是设置面板自己的第 6 个页面，不再用独立
 HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
 
 改动都在 vendored 的 `第三方源码/siri-llm/src/`：
 
-- `session.mjs` 新增 `listConversations()`：读 `SiriLLMSessions.dat` 的
+- `session.mjs` 新增 `listConversations()`：读 `SiriAIUltraSessions.dat` 的
   `{会话号: {t, messages:[{role, parts}]}}`，按 `t` 倒序取最多 6 段；title
   取第一条 user 消息的第一个 text part（空白折叠），没有文字时用 `[图片]` /
   `未命名会话`；输出只含 `{role,parts}`，text 原样、image 只输出 `{type:"image"}`，
@@ -192,8 +192,8 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
 - `web-style.mjs` 只补了 `.history-cards`、`.history-messages`、
   `.history-message`、`... .who`、`.history-text`、`.history-note` 几个用现有 CSS
   变量的样式（`white-space:pre-wrap`、长词换行等），没有独立页面 CSS。
-- 用上游依赖里的 esbuild 只重建 `dist/SiriLLM.web.js`（`esbuild.build({...bundleOptions,
-  entryPoints:{ "SiriLLM.web":"src/web.entry.mjs" }})`）。测试里导航数量从 5 改为 6，
+- 用上游依赖里的 esbuild 只重建 `dist/SiriAIUltra.web.js`（`esbuild.build({...bundleOptions,
+  entryPoints:{ "SiriAIUltra.web":"src/web.entry.mjs" }})`）。测试里导航数量从 5 改为 6，
   `npm test` 627 项中 623 通过、0 失败、4 跳过。
 
 注意：这不是永久聊天归档，而是现有的本地临时会话；若要长期记录，需要另加
@@ -202,7 +202,7 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
 ## DeepSeek Harness 桥接（`dsh-plugin/`）
 
 桥接把「Siri 原生接入千问」和「DSH 的模型/agent」接起来，但不改 Siri 的 JS 协议：
-`SiriLLM.request.js` 仍按原来的 OpenAI 兼容 Relay 调用并生成 Siri SSE，只是模型
+`SiriAIUltra.request.js` 仍按原来的 OpenAI 兼容 Relay 调用并生成 Siri SSE，只是模型
 不再去用户配置的服务商，而是去本机 DSH 插件的 `/api/siriaiultra/v1/chat/completions`。
 
 ### DSH 侧插件
@@ -217,7 +217,7 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
   `~/.dsh/`，0600）。`sessionId` 不变；token 首次随机，之后重用。
 - `/status` 给 SiriAIUltra 的探测用，`/v1/models` 提供虚拟模型名，
   `/v1/chat/completions` 取 `messages` 里最后一条 `role:"user"` 的文本。Siri
-  自己的 `SiriLLMSessions` 上下文和 system prompt 不送进 Harness，避免两边
+  自己的 `SiriAIUltraSessions` 上下文和 system prompt 不送进 Harness，避免两边
   重复记忆；Harness 的 session log 是唯一上下文来源。
 - 会话：第一次没有 sessionId 时用 `sessionController.create({cwd:
   $DSH_HOME/siriaiultra-workspace})` 建，存回发现文件；以后都复用同一个。先
@@ -245,10 +245,10 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
   本机别的文件指向外部）。
 - 每次 Siri request route 看到候选后，用 `URLSession` 1.5 秒超时请求
   `/status`，并核对 `bridge=siriaiultra` 和 `protocol=1`。通了才把本次 JS 调用
-  的 `$persistentStore.read("SiriLLMSettings")` 用一个 `storeOverrides` 闭包覆盖
+  的 `$persistentStore.read("SiriAIUltraSettings")` 用一个 `storeOverrides` 闭包覆盖
   成：`Provider=relay, RelayURL=<base>/v1, RelayKey=<token>,
   RelayModel=siriaiultra-harness, RelayFormat=openai, Timeout=110`。这是
-  `JSContextBridge.invoke` 新增的 per-session override，不写 `SiriLLMSettings.dat`。
+  `JSContextBridge.invoke` 新增的 per-session override，不写 `SiriAIUltraSettings.dat`。
 - `dsh-plugin/client.js` 把「SiriAIUltra」注册为 `settings.section`（order 22）：
   通过 DSH 同源、用现有 owner 登录保护的 `/api/siriaiultra-ui/{state,backend}`
   读状态、改 `backend`。选「自有模型」时，`HarnessBridge` 会看到 `backend=direct`
@@ -259,6 +259,20 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
   面板保存的模型配置。没有任何 SiriAIUltra 模型配置被改写。
 - `siri-llm` 的 Timeout 会被 clamp 到 110 秒；桥接侧默认等待 100 秒（也接受
   `siriaiultra_timeout_ms`，5–100 秒）。超出或审批会取消当前 turn 并回错误。
+
+## 品牌命名与数据迁移
+
+- 品牌字样统一为 `SiriAIUltra`，包括可见界面名（原来的中文品牌名也已替换）、
+  web/JS 文件名（`dist/SiriAIUltra.*.js`）、`bundleOptions` 入口名、Swift 里的
+  bundle 名，以及 `SiriAIUltraSettings` / `SiriAIUltraSessions` /
+  `SiriAIUltraPanelToken` / `SiriAIUltra` / `SiriAIUltraImage_` 这些本地存储键。
+  上游目录名 `第三方源码/siri-llm`、拦截 URL 前缀 `/siri-llm/` 和
+  `@nsnanocat` 包的依赖名保留，因为它们属于协议/上游路径。
+- 老存储键不能直接丢：`KeyValueStore.init` 在 store 或 settings vault 目录第一次
+  被打开时，把旧品牌前缀的 `.dat` 文件（`Siri` + `LLM` 前缀）一次性移动成
+  `SiriAIUltra... .dat`（目标存在则跳过）；安装器还会删掉资源目录里不在
+  `Const.bundleNames` 的旧 `.js` 文件。迁移只改文件名，不改文件内容和权限。
+  安装日志实测迁移了 4 个键，旧会话、设置、panel token、状态都还在。
 
 ## 已验证的路径
 
@@ -277,14 +291,14 @@ HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
   sessionId，第二次答出了第一次让它回复的「桥接测试成功。」。通过本机
   HTTPS 发同构 Siri 请求 `POST /v1/sessions/siri-harness-e2e/responses` 得到
   200/12 帧 SSE，最终 content 也是「桥接测试成功。」，daemon.log 出现
-  `[harness] 使用 DeepSeek Harness 会话 …`；请求后 `SiriLLMSettings` 的
+  `[harness] 使用 DeepSeek Harness 会话 …`；请求后 `SiriAIUltraSettings` 的
   Provider 仍为 relay，RelayURL/RelayModel 没有被覆盖成 loopback/harness。
 - DSH 设置页：在 DSH Desktop 的设置侧栏实际点开「SiriAIUltra」页，显示桥接
   在线、固定会话已建立、后端按钮；点「SiriAIUltra 自有模型」后选中状态改变，
   discovery 文件 `backend=direct`，Siri 同构请求日志只出现 `[local] request
   …siri-direct-e2e…`（没有 harness）并回答「直连通」；切回 DeepSeek Harness 后
   `backend=harness`，日志出现 `[harness] 使用…同一个 session…` 并回答「切回成功。」。
-  设置页的「打开 SiriAIUltra 控制面板 ↗」点击后 Safari 打开了「Siri 大模型」。
+  设置页的「打开 SiriAIUltra 控制面板 ↗」点击后 Safari 打开了「SiriAIUltra」。
   测试结束后后端恢复为 `harness`。
 
 未验证：真实 Siri 语音/界面触发（本机 Siri AI 当时不可用）。

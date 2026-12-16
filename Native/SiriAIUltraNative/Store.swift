@@ -6,6 +6,23 @@ final class KeyValueStore {
 
 	init(_ dir: String) {
 		self.dir = dir
+		Self.migrateLegacyKeys(in: dir)
+	}
+
+	/// One-time read-side migration for files written by the previous brand name.
+	private static let legacyKeyPrefix = "Siri" + "LLM"
+	private static let currentKeyPrefix = "SiriAIUltra"
+
+	private static func migrateLegacyKeys(in dir: String) {
+		let manager = FileManager.default
+		guard let names = try? manager.contentsOfDirectory(atPath: dir) else { return }
+		for name in names where name.hasPrefix(legacyKeyPrefix) && name.hasSuffix(".dat") {
+			let newName = currentKeyPrefix + String(name.dropFirst(legacyKeyPrefix.count))
+			let source = dir + "/" + name
+			let target = dir + "/" + newName
+			guard !manager.fileExists(atPath: target), (try? manager.moveItem(atPath: source, toPath: target)) != nil else { continue }
+			logInfo("[store] 已迁移旧品牌键名：\(name) → \(newName)")
+		}
 	}
 
 	private func filePath(_ key: String) -> String {
@@ -50,19 +67,19 @@ final class KeyValueStore {
 	}
 }
 
-/// 把 `SiriLLMSettings` 里的设置合并写入。给 CLI `--provider` 之类的便捷参数用。
+/// 把 `SiriAIUltraSettings` 里的设置合并写入。给 CLI `--provider` 之类的便捷参数用。
 func seedSettings(_ layout: Layout, _ settings: [String: String]) {
 	guard !settings.isEmpty else { return }
 	let store = KeyValueStore(layout.storeDir)
 	var current: [String: String] = [:]
-	if let data = store.read("SiriLLMSettings")?.data(using: .utf8),
+	if let data = store.read("SiriAIUltraSettings")?.data(using: .utf8),
 	   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
 		for (key, value) in object { if let text = value as? String { current[key] = text } }
 	}
 	for (key, value) in settings { current[key] = value }
 	if let data = try? JSONSerialization.data(withJSONObject: current, options: []),
 	   let text = String(data: data, encoding: .utf8) {
-		store.write(text, "SiriLLMSettings")
+		store.write(text, "SiriAIUltraSettings")
 	}
 }
 
@@ -87,36 +104,36 @@ func setKeepSettingsOnUninstall(_ layout: Layout, _ keep: Bool) -> Bool {
 	let wrote = vault.write(keep ? "1" : "0", keepSettingsPreferenceKey)
 	if wrote && !keep {
 		// 关掉开关后，下一次卸载不应留有可恢复的旧副本。
-		vault.remove("SiriLLMSettings")
+		vault.remove("SiriAIUltraSettings")
 	}
 	return wrote
 }
 
-/// 卸载前把 SiriLLMSettings 保存到 vault。
+/// 卸载前把 SiriAIUltraSettings 保存到 vault。
 /// 只有存在保存过的设置时才写；没有设置就什么都不做。
 @discardableResult
 func preserveSettingsForReinstall(_ layout: Layout) -> Bool {
 	guard shouldKeepSettingsOnUninstall(layout) else { return false }
 	let store = KeyValueStore(layout.storeDir)
-	guard let settings = store.read("SiriLLMSettings"), !settings.isEmpty else { return false }
+	guard let settings = store.read("SiriAIUltraSettings"), !settings.isEmpty else { return false }
 	let vault = KeyValueStore(settingsVaultDirectory(layout))
-	return vault.write(settings, "SiriLLMSettings")
+	return vault.write(settings, "SiriAIUltraSettings")
 }
 
-/// 安装时把上次卸载保全的设置读回来。读成功后只删掉 SiriLLMSettings 文件，
+/// 安装时把上次卸载保全的设置读回来。读成功后只删掉 SiriAIUltraSettings 文件，
 /// 让正常的 store 成为唯一副本；设置是否保留的开关本身留在 vault 里。
 @discardableResult
 func restoreSettingsFromVault(_ layout: Layout) -> Bool {
 	guard shouldKeepSettingsOnUninstall(layout) else { return false }
 	let store = KeyValueStore(layout.storeDir)
-	if store.read("SiriLLMSettings") != nil { return false }
+	if store.read("SiriAIUltraSettings") != nil { return false }
 	let vault = KeyValueStore(settingsVaultDirectory(layout))
-	guard let settings = vault.read("SiriLLMSettings"), !settings.isEmpty,
+	guard let settings = vault.read("SiriAIUltraSettings"), !settings.isEmpty,
 		  let data = settings.data(using: .utf8),
 		  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
 		  !object.isEmpty,
-		  store.write(settings, "SiriLLMSettings") else { return false }
-	vault.remove("SiriLLMSettings")
+		  store.write(settings, "SiriAIUltraSettings") else { return false }
+	vault.remove("SiriAIUltraSettings")
 	return true
 }
 

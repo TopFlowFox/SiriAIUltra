@@ -236,7 +236,7 @@ private final class JSSession {
 			"language": "zh-Hans",
 		] as [String: Any], forKeyedSubscript: "$environment" as NSString)
 		context.setObject([
-			"name": "SiriLLM",
+			"name": "SiriAIUltra",
 			"type": "http-request",
 			"startTime": Date().timeIntervalSince1970,
 			"sessionID": "native",

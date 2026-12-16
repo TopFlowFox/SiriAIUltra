@@ -17,7 +17,7 @@ License: MIT. The full license is in
 
 ### @nsnanocat/util
 
-The built `siri-llm` bundles (`dist/SiriLLM.*.js`) include
+The built `siri-llm` bundles (`dist/SiriAIUltra.*.js`) include
 `@nsnanocat/util` 2.7.5, by VirgilClyne (NSNanoCat), under the Apache
 License 2.0. The notice and full license text shipped with the vendored
 snapshot are:
@@ -26,11 +26,11 @@ snapshot are:
 - [`第三方源码/siri-llm/licenses/NSNanoCat-util.txt`](</Users/neartop/SiriAIUltra/第三方源码/siri-llm/licenses/NSNanoCat-util.txt>)
 
 The native Swift host (`Native/SiriAIUltraNative/`) runs these
-`dist/SiriLLM.*.js` bundles in macOS's built-in JavaScriptCore framework.
+`dist/SiriAIUltra.*.js` bundles in macOS's built-in JavaScriptCore framework.
 The snapshot has a small local patch for SiriAIUltra's settings panel: a
 sixth page "聊天记录" and its `chatHistory` field in the state API
 (`src/web-client.mjs`, `src/web-api.mjs`, `src/session.mjs`,
-`src/web-style.mjs`, and the rebuilt `dist/SiriLLM.web.js`). Its original
+`src/web-style.mjs`, and the rebuilt `dist/SiriAIUltra.web.js`). Its original
 license and notices are unchanged.
 It links only system frameworks (Foundation, Network, Security,
 JavaScriptCore); no Node.js, npm module, or other third-party runtime is

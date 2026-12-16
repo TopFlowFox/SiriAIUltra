@@ -83,7 +83,7 @@ private let retentionPanelScript = #"""
     row.appendChild(checkbox);
     list.appendChild(row);
     card.appendChild(list);
-    card.appendChild(el("p", "foot", "开启后，卸载时会把 SiriLLMSettings 复制到仅 root 可读的本机文件，重新安装会自动恢复。\n关闭后，卸载会删除它，重装不会恢复。\n这份保留文件只保存在本机，不会上传到网络或同步到其他设备。"));
+    card.appendChild(el("p", "foot", "开启后，卸载时会把 SiriAIUltraSettings 复制到仅 root 可读的本机文件，重新安装会自动恢复。\n关闭后，卸载会删除它，重装不会恢复。\n这份保留文件只保存在本机，不会上传到网络或同步到其他设备。"));
 
     checkbox.addEventListener("change", async function () {
       var want = checkbox.checked;
@@ -273,7 +273,7 @@ final class HTTPService {
 		let name = String(path.dropFirst(prefix.count))
 		let stem = name.split(separator: ".", maxSplits: 1).first.map(String.init) ?? ""
 		guard !stem.isEmpty, stem.allSatisfy({ $0.isHexDigit }) else { return HTTPResponse(text: 404, "Not Found") }
-		let key = "SiriLLMImage_" + stem
+		let key = "SiriAIUltraImage_" + stem
 		guard let headText = store.read(key),
 			  let head = try? JSONSerialization.jsonObject(with: Data(headText.utf8)) as? [String: Any],
 			  var mime = head["mime"] as? String,
@@ -311,7 +311,7 @@ final class HTTPService {
 
 	private func panelTokenIsValid(_ candidate: String?) -> Bool {
 		guard let candidate = candidate, !candidate.isEmpty,
-			  let raw = store.read("SiriLLMPanelToken"),
+			  let raw = store.read("SiriAIUltraPanelToken"),
 			  let data = raw.data(using: .utf8),
 			  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
 			  let saved = object["token"] as? String, saved == candidate,
@@ -393,17 +393,17 @@ final class HTTPService {
 		if host == Const.siriHost, matches("^/v1/sessions/(?:[\\w-]+/)?responses(?:\\?.*)?$", pathWithQuery) {
 			if let harness = HarnessBridge.discover(), harness.backend == "harness", await HarnessBridge.isHealthy(harness) {
 				logInfo("[harness] 使用 DeepSeek Harness 会话 \(harness.sessionId ?? "(尚未建立)")")
-				if let overlay = HarnessBridge.settingsOverlay(harness, current: store.read("SiriLLMSettings")) {
-					return await invoke("SiriLLM.request.js", timeout: 125, url: absolute, request: request, storeOverrides: ["SiriLLMSettings": overlay])
+				if let overlay = HarnessBridge.settingsOverlay(harness, current: store.read("SiriAIUltraSettings")) {
+					return await invoke("SiriAIUltra.request.js", timeout: 125, url: absolute, request: request, storeOverrides: ["SiriAIUltraSettings": overlay])
 				}
 				logError("[harness] 无法准备本地桥接设置，回退到已有模型设置")
 			}
 			logInfo("[local] request \(path)")
-			return await invoke("SiriLLM.request.js", timeout: 125, url: absolute, request: request)
+			return await invoke("SiriAIUltra.request.js", timeout: 125, url: absolute, request: request)
 		}
 		if host == Const.oauthHost, path == Const.accountPath {
 			logInfo("[local] account \(path)")
-			return await invoke("SiriLLM.account.js", timeout: 35, url: absolute, request: request)
+			return await invoke("SiriAIUltra.account.js", timeout: 35, url: absolute, request: request)
 		}
 		if host == Const.oauthHost, path == retentionEndpointPath {
 			logInfo("[local] settings-retention")
@@ -411,7 +411,7 @@ final class HTTPService {
 		}
 		if host == Const.oauthHost, path == Const.entryPath || path.hasPrefix(Const.panelPath) {
 			logInfo("[local] web \(path)")
-			let response = await invoke("SiriLLM.web.js", timeout: 75, url: absolute, request: request)
+			let response = await invoke("SiriAIUltra.web.js", timeout: 75, url: absolute, request: request)
 			return injectRetentionToggle(response)
 		}
 		logInfo("[pass] \(host)\(path)")

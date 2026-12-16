@@ -17,10 +17,10 @@ enum Const {
 	static let entryPath = "/gateway/oauth/banned"
 	static let panelPath = "/siri-llm/"
 	static let bundleNames = [
-		"SiriLLM.request.js",
-		"SiriLLM.account.js",
-		"SiriLLM.web.js",
-		"SiriLLM.image.js",
+		"SiriAIUltra.request.js",
+		"SiriAIUltra.account.js",
+		"SiriAIUltra.web.js",
+		"SiriAIUltra.image.js",
 	]
 }
 
