@@ -168,25 +168,33 @@ root，并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已
 ## 侧边栏「聊天记录」页
 
 上游的 `SiriLLMSessions` 存了追问用的最近对话（最多 6 段、每段 24 条、24k 字，
-约 1 小时过期），但上游设置面板只把请求的元数据（时间、模型、耗时、字数）放在
-「最近请求」里，没有正文。原生版在面板注入的 script 里给侧边栏追加一个
-「聊天记录」按钮，点击导航到 `https://oauth2-open.qianwen.com/siri-llm/history?t=<token>`。
+约 1 小时过期），但上游设置面板原本只把请求的元数据（时间、模型、耗时、字数）
+放在「最近请求」里，没有正文。现在它是设置面板自己的第 6 个页面，不再用独立
+HTML、MutationObserver 注入的侧栏按钮或 `/siri-llm/history` 路由。
 
-Swift 的 `HTTPService.handle` 在进入 `SiriLLM.web.js` 之前拦截这个路径：
+改动都在 vendored 的 `第三方源码/siri-llm/src/`：
 
-1. 从 URL 查询参数取 `t`，调用与面板 API 同一份 `panelTokenIsValid`
-   （对比 `SiriLLMPanelToken` 存储的 token 与 2 小时时间窗）；错误返回 403。
-2. `ChatHistory.loadPanelChatRecords` 读取
-   `var/store/SiriLLMSessions.dat` 的 JSON：`{会话号: {t, messages:[{role, parts}]}}`。
-3. `ChatHistory.renderChatHistoryPage` 做 HTML 转义后输出独立页面（不加载外部
-   资源、无脚本，history 用 `<details>`），每段按 `t` 倒序，显示「发送」/「回复」
-   和文字；`type:image` 只显示 `[图片]`，不把 base64 塞进 HTML。
-4. 响应头有 `Cache-Control: no-store`、`Referrer-Policy: no-referrer`、CSP
-   `default-src 'none'; style-src 'unsafe-inline'`，不加载外部资源。
-
-页面左上角「← 返回控制面板」回到带同一令牌的 `/siri-llm/?t=...`。导航按钮由
-`historyNavScript` 用 MutationObserver 在 `#app nav.tabs` 重画后补上（与设置页
-开关卡片一样，不改上游 `SiriLLM.web.js` 的产物）。
+- `session.mjs` 新增 `listConversations()`：读 `SiriLLMSessions.dat` 的
+  `{会话号: {t, messages:[{role, parts}]}}`，按 `t` 倒序取最多 6 段；title
+  取第一条 user 消息的第一个 text part（空白折叠），没有文字时用 `[图片]` /
+  `未命名会话`；输出只含 `{role,parts}`，text 原样、image 只输出 `{type:"image"}`，
+  不把 base64 送给浏览器。时间格式走上游 `time("MM-dd HH:mm", t)`。
+- `web-api.mjs` 的 `buildView()` 返回 `chatHistory: listConversations()`。它仍由
+  原有带令牌的面板 state API 提供，不新增公开接口。
+- `web-client.mjs` 的 `PAGES` 在「接管」与「设置」之间加入
+  `{ id:"history", label:"聊天记录", glyph:"message", cards:["chatHistory"] }`；
+  新增 `chatHistoryCard`，用和提示词页相同的 `card` / `card-head click` /
+  `grow` / `hint` / `chev` / `icon("chevron")` 折叠结构。每个会话一张卡，
+  **标题是用户首条发送内容**，hint 显示时间和发送/回复条数；第一段默认展开，
+  其余点开后显示「发送」/「回复」正文。`renderPage` / `renderChrome` 的原有
+  页面壳、侧栏高亮、标题栏（h1.page-title）、运行状态 pill 全部复用，所以不会
+  跳转页面。
+- `web-style.mjs` 只补了 `.history-cards`、`.history-messages`、
+  `.history-message`、`... .who`、`.history-text`、`.history-note` 几个用现有 CSS
+  变量的样式（`white-space:pre-wrap`、长词换行等），没有独立页面 CSS。
+- 用上游依赖里的 esbuild 只重建 `dist/SiriLLM.web.js`（`esbuild.build({...bundleOptions,
+  entryPoints:{ "SiriLLM.web":"src/web.entry.mjs" }})`）。测试里导航数量从 5 改为 6，
+  `npm test` 627 项中 623 通过、0 失败、4 跳过。
 
 注意：这不是永久聊天归档，而是现有的本地临时会话；若要长期记录，需要另加
 归档和清理机制。
@@ -200,5 +208,8 @@ Swift 的 `HTTPService.handle` 在进入 `SiriLLM.web.js` 之前拦截这个路�
 - 同构 Siri HTTPS 请求：文字 SSE、追问、创作、视觉、画图（包括图片 URL 下载和
   本地图片字节返回）、账号、未命中路径透传。
 - 原生 `restore`：清理 hosts/plist/app/CLI/证书信任，DNS 立即恢复。
+- 面板「聊天记录」：`state.chatHistory` 给出按会话分组的数据；Safari 里点侧栏
+  「聊天记录」后标题/高亮与其他页面一致，卡片标题为第一条用户消息，展开可见
+  发送和回复正文，没有跳到二级页面。
 
 未验证：真实 Siri 语音/界面触发（本机 Siri AI 当时不可用）。

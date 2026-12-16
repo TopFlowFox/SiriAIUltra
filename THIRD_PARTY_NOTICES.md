@@ -2,7 +2,7 @@
 
 ## siri-llm
 
-This project embeds and executes an unmodified snapshot of `siri-llm` 1.6.2
+This project embeds and executes a snapshot of `siri-llm` 1.6.2
 (`BabyBackup/siri-llm`), from:
 
 <https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm>
@@ -25,8 +25,13 @@ snapshot are:
 - [`第三方源码/siri-llm/NOTICE`](</Users/neartop/SiriAIUltra/第三方源码/siri-llm/NOTICE>)
 - [`第三方源码/siri-llm/licenses/NSNanoCat-util.txt`](</Users/neartop/SiriAIUltra/第三方源码/siri-llm/licenses/NSNanoCat-util.txt>)
 
-The native Swift host (`Native/SiriAIUltraNative/`) runs these unmodified
+The native Swift host (`Native/SiriAIUltraNative/`) runs these
 `dist/SiriLLM.*.js` bundles in macOS's built-in JavaScriptCore framework.
+The snapshot has a small local patch for SiriAIUltra's settings panel: a
+sixth page "聊天记录" and its `chatHistory` field in the state API
+(`src/web-client.mjs`, `src/web-api.mjs`, `src/session.mjs`,
+`src/web-style.mjs`, and the rebuilt `dist/SiriLLM.web.js`). Its original
+license and notices are unchanged.
 It links only system frameworks (Foundation, Network, Security,
 JavaScriptCore); no Node.js, npm module, or other third-party runtime is
 needed by the native version. The Swift host and install/restore code are

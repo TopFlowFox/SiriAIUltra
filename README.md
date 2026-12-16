@@ -126,13 +126,14 @@ siriaiultra restore
 
 `siriaiultra restore` 会先停掉守护进程再处理 hosts，所以自愈机制不会把已还原的托管块加回来。
 
-## 侧边栏「聊天记录」
+## 侧边栏「聊天记录」页
 
-面板侧边栏现在多了一个「聊天记录」选项，打开 `/siri-llm/history?t=<面板令牌>`。它由 Swift 直接根据本机的 `SiriLLMSessions` 渲染页面，显示每段对话的「发送」和「回复」内容，按最后回复时间倒序排列。
+面板侧边栏已集成第 6 个正式页面「聊天记录」，和概览 / 模型 / 提示词 / 接管 / 设置共用同一套页面壳、侧栏高亮、标题、卡片和展开组件；不会跳到站外或二级页面。每个会话是一张可折叠卡片，**标题就是这段会话第一条用户发送的内容**；展开后按原顺序显示「发送」和「回复」，按最后回复时间倒序排列。
 
-- 数据就是 siri-llm 给追问用的本地会话存储：最多 6 段、每段最多 24 条消息、约 1 小时后不再用于追问；重启服务不清，但卸载会清。
+- 数据来自 `SiriLLMSessions`：最多 6 段、每段最多 24 条消息、约 1 小时后不再用于追问；重启服务不清，但卸载会清。
 - 只显示文字消息；图片 part 显示成 `[图片]`，不把图片 base64 填进页面。写作、画图、视觉请求不写入这个会话存储。
-- 页面需要和设置面板相同的令牌（从链接里的 `t=` 传入）；令牌不对返回 403。页面响应带 `Cache-Control: no-store`、`Referrer-Policy: no-referrer`，不加载外部资源。
+- 后端在 `buildView()` 里新增 `chatHistory`（`session.mjs:listConversations`），只发文字和图片占位；沿用面板现有的令牌保护，不新增公开接口。`web-client` 通过原有 `state` 接口拿到它，用原有卡片/折叠组件渲染。
+- 为做这个页面，改了 vendored 的 `web-client.mjs`、`web-api.mjs`、`session.mjs`、`web-style.mjs`，并用上游 esbuild 重新生成 `dist/SiriLLM.web.js`；原先那个独立的 `/siri-llm/history` 页面和注入脚本已经删掉。
 
 ## 原生 Swift 结构
 
@@ -219,7 +220,7 @@ open Native/SiriAIUltraNative.xcodeproj
 - 实测卸载保留设置：在面板保存一个测试密钥 → `restore` → `install` → `/api/state` 的 `saved` 列表恢复出 `Provider/RelayURL/RelayKey/RelayModel/SystemPrompt`，并以 root 读取 store 确认 `RelayKey` 和 `SystemPrompt` 的值与卸载前完全一致。测试完已用面板 reset 清空这些测试设置。PID 由 93825 变为 94108 是重启进程的正常结果。
 - 在 Safari 实际打开设置页，点过新开关（可访问性状态 `AXSwitch=1` + 文案更新）；接口不带 token 返回 401。开关“开”走完整卸载/重装后，`saved` 列表完整恢复；开关“关”再卸载后，日志显示“控制面板的‘卸载后保留密钥’已关闭”，重装后 `saved=[]` 且开关仍保持关闭。测试结束后已把开关恢复为默认开启。
 - 安装成功后的自动打开：实际走了一遍不带 `--no-open` 的安装，日志显示 `[panel] 已在默认浏览器打开控制面板`，Safari 自动出现了一个 `https://oauth2-open.qianwen.com/siri-llm/?t=…` 的控制面板窗口。
-- 聊天记录页：`/siri-llm/history?t=<令牌>` 返回 200，用本机一条真实 Siri 对话验证出 1 段会话、1 条发送、1 条回复正文；无令牌/错令牌返回 403。Safari 设置面板侧边栏实际出现「聊天记录」按钮（AXButton），点击可进入该页并与「返回控制面板」往返。
+- 聊天记录页：`api/state` 返回 `chatHistory`（用本机一条真实 Siri 对话验证到 1 段会话，标题是用户首条消息，1 条发送、1 条回复，未含图片 base64）。Safari 实际点侧边栏的「聊天记录」按钮，页面在同一套壳里切换、选中高亮，卡片标题是发送内容，展开后显示发送/回复正文。上游测试更新到 6 个导航标签后 623 通过、0 失败、4 跳过。
 - 实测把整个托管块从 `/etc/hosts` 删掉并追加外部模拟条目：守护进程约两秒内补回托管块，外部条目完整保留。
 
 未验证的最后一环：这台 Mac 的「Siri AI.app」当前显示“Siri AI 不可用。请打开设置检查状态”，所以真实 Siri 语音/界面触发无法实测；上面是协议级验证。只要在系统设置里把 Siri AI 启用，直接对 Siri 说「问千问……」即可。
