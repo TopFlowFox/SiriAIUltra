@@ -1,0 +1,17 @@
+{
+	"name": "siriaiultra",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "不依赖第三方代理客户端的 macOS Siri 本地网关：用本机 hosts + HTTPS 服务接管千问流量，复用 siri-llm 的协议逻辑调用自己的模型。",
+	"bin": {
+		"siriaiultra": "bin/siriaiultra.mjs"
+	},
+	"scripts": {
+		"test": "node --test test/*.test.mjs",
+		"start": "node bin/siriaiultra.mjs daemon --foreground"
+	},
+	"engines": {
+		"node": ">=20.3"
+	}
+}
