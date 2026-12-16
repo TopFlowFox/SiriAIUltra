@@ -72,20 +72,42 @@ func settingsVaultDirectory(_ layout: Layout) -> String {
 	return layout.root + ".settings"
 }
 
+private let keepSettingsPreferenceKey = "KeepSettingsOnUninstall"
+
+/// 控制面板开关：卸载时是否保留已保存的模型设置和 API 密钥。默认开启。
+func shouldKeepSettingsOnUninstall(_ layout: Layout) -> Bool {
+	let vault = KeyValueStore(settingsVaultDirectory(layout))
+	guard let value = vault.read(keepSettingsPreferenceKey) else { return true }
+	return value == "1" || value.lowercased() == "true"
+}
+
+@discardableResult
+func setKeepSettingsOnUninstall(_ layout: Layout, _ keep: Bool) -> Bool {
+	let vault = KeyValueStore(settingsVaultDirectory(layout))
+	let wrote = vault.write(keep ? "1" : "0", keepSettingsPreferenceKey)
+	if wrote && !keep {
+		// 关掉开关后，下一次卸载不应留有可恢复的旧副本。
+		vault.remove("SiriLLMSettings")
+	}
+	return wrote
+}
+
 /// 卸载前把 SiriLLMSettings 保存到 vault。
 /// 只有存在保存过的设置时才写；没有设置就什么都不做。
 @discardableResult
 func preserveSettingsForReinstall(_ layout: Layout) -> Bool {
+	guard shouldKeepSettingsOnUninstall(layout) else { return false }
 	let store = KeyValueStore(layout.storeDir)
 	guard let settings = store.read("SiriLLMSettings"), !settings.isEmpty else { return false }
 	let vault = KeyValueStore(settingsVaultDirectory(layout))
 	return vault.write(settings, "SiriLLMSettings")
 }
 
-/// 安装时把上次卸载保全的设置读回来。读成功后删除 vault，
-/// 让正常的 store 成为唯一副本；下次卸载时会再备份一次。
+/// 安装时把上次卸载保全的设置读回来。读成功后只删掉 SiriLLMSettings 文件，
+/// 让正常的 store 成为唯一副本；设置是否保留的开关本身留在 vault 里。
 @discardableResult
 func restoreSettingsFromVault(_ layout: Layout) -> Bool {
+	guard shouldKeepSettingsOnUninstall(layout) else { return false }
 	let store = KeyValueStore(layout.storeDir)
 	if store.read("SiriLLMSettings") != nil { return false }
 	let vault = KeyValueStore(settingsVaultDirectory(layout))
@@ -94,7 +116,7 @@ func restoreSettingsFromVault(_ layout: Layout) -> Bool {
 		  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
 		  !object.isEmpty,
 		  store.write(settings, "SiriLLMSettings") else { return false }
-	removeSettingsVault(layout)
+	vault.remove("SiriLLMSettings")
 	return true
 }
 

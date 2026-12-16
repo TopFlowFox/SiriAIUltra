@@ -53,7 +53,7 @@ run_restore() {
 	if [ "$purge" = "purge" ]; then
 		read -r -p "确定彻底卸载吗？会移除 hosts 托管块、证书信任、后台服务，并删除已保存的密钥和设置 [y/N]：" answer || return 0
 	else
-		read -r -p "确定卸载并还原吗？会移除 hosts 托管块、证书信任和后台服务；已保存的模型设置和密钥会保留，重装后自动恢复 [y/N]：" answer || return 0
+		read -r -p "确定卸载并还原吗？会移除 hosts 托管块、证书信任和后台服务；是否保留模型设置和密钥由设置面板的开关决定（默认开启）[y/N]：" answer || return 0
 	fi
 	case "$answer" in
 		y|Y|yes|YES)
@@ -76,8 +76,8 @@ run_restore() {
 				if [ "$purge" = "purge" ]; then
 					echo "操作完成：SiriAIUltra 已彻底卸载，已保存的模型设置和密钥也已删除。"
 				else
-					echo "操作完成：SiriAIUltra 已卸载，系统已还原；模型设置和密钥已保留。"
-					echo "重新选择 1 安装时会自动恢复。"
+					echo "操作完成：SiriAIUltra 已卸载，系统已还原。"
+					echo "模型设置是否保留以上方 [restore] 的提示为准（设置面板的“卸载后保留设置与密钥”开关控制，默认开启）。"
 				fi
 			else
 				echo "卸载/还原没有完成（退出码 $rc）。"
@@ -99,7 +99,7 @@ while true; do
 	show_summary
 	echo
 	echo "  1) 安装 / 更新"
-	echo "  2) 卸载 / 还原（保留已保存的模型设置和密钥，重装自动恢复）"
+	echo "  2) 卸载 / 还原（是否保留设置和密钥由面板开关决定，默认保留）"
 	echo "  3) 查看完整状态"
 	echo "  4) 彻底卸载（停止服务，并删除已保存的密钥和设置）"
 	echo "  0) 退出"

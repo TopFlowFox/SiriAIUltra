@@ -2,6 +2,125 @@ import Foundation
 import Network
 import Security
 
+private let retentionEndpointPath = "/siri-llm/api/siriaiultra-retention"
+
+private let retentionPanelScript = #"""
+(function () {
+  "use strict";
+  var app = document.getElementById("app");
+  if (!app) return;
+  var token = new URLSearchParams(location.search).get("t") || "";
+  var lastKeep = null;
+  var scheduled = false;
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  async function request(keep) {
+    try {
+      var response = await fetch("api/siriaiultra-retention", {
+        method: "POST",
+        credentials: "omit",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "X-Siri-Token": token },
+        body: JSON.stringify(keep === null ? {} : { keep: keep })
+      });
+      var data = await response.json().catch(function () { return { ok: false, error: "返回的内容看不懂。" }; });
+      return data;
+    } catch (error) {
+      return { ok: false, error: "连不上本机服务。" };
+    }
+  }
+
+  function showState(ui, keep) {
+    ui.checkbox.checked = keep;
+    ui.status.textContent = keep ? "已开启：卸载时保留，重装后自动恢复" : "已关闭：卸载时删除，重装后不会恢复";
+  }
+
+  async function initialLoad(ui) {
+    ui.checkbox.disabled = true;
+    ui.status.textContent = "正在读取…";
+    var data = await request(null);
+    if (data.ok) {
+      lastKeep = Boolean(data.keep);
+      showState(ui, lastKeep);
+      ui.checkbox.disabled = false;
+    } else {
+      ui.status.textContent = "读取失败：" + (data.error || "请重新打开设置面板");
+    }
+  }
+
+  function buildCard() {
+    var card = el("section", "card", undefined);
+    card.id = "siriaiultra-retention-card";
+    var head = el("div", "card-head", undefined);
+    var heading = el("div", "grow", undefined);
+    heading.appendChild(el("h2", undefined, "卸载后保留设置与密钥"));
+    heading.appendChild(el("p", "hint", "只保存在这台 Mac"));
+    head.appendChild(heading);
+    card.appendChild(head);
+
+    var list = el("div", "list", undefined);
+    var row = document.createElement("label");
+    row.className = "row";
+    row.htmlFor = "siriaiultra-retention-checkbox";
+    var grow = el("div", "grow", undefined);
+    grow.appendChild(el("div", undefined, "重装后自动恢复模型设置和 API 密钥"));
+    var status = el("div", "hint", "正在读取…");
+    status.id = "siriaiultra-retention-status";
+    grow.appendChild(status);
+    row.appendChild(grow);
+    var checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.id = "siriaiultra-retention-checkbox";
+    checkbox.setAttribute("role", "switch");
+    checkbox.setAttribute("aria-label", "卸载后保留模型设置和 API 密钥");
+    checkbox.disabled = true;
+    row.appendChild(checkbox);
+    list.appendChild(row);
+    card.appendChild(list);
+    card.appendChild(el("p", "foot", "开启后，卸载时会把 SiriLLMSettings 复制到仅 root 可读的本机文件，重新安装会自动恢复。\n关闭后，卸载会删除它，重装不会恢复。\n这份保留文件只保存在本机，不会上传到网络或同步到其他设备。"));
+
+    checkbox.addEventListener("change", async function () {
+      var want = checkbox.checked;
+      checkbox.disabled = true;
+      var data = await request(want);
+      if (data.ok) {
+        lastKeep = Boolean(data.keep);
+        showState(ui, lastKeep);
+      } else {
+        checkbox.checked = lastKeep === null ? !want : lastKeep;
+        status.textContent = "保存失败：" + (data.error || "请重新打开设置面板");
+      }
+      checkbox.disabled = false;
+    });
+
+    var ui = { checkbox: checkbox, status: status };
+    initialLoad(ui);
+    return card;
+  }
+
+  function ensure() {
+    if (document.getElementById("siriaiultra-retention-card")) return;
+    var title = document.querySelector("#app .page-title");
+    var page = document.querySelector("#app .page");
+    if (!title || !page || title.textContent !== "设置") return;
+    page.appendChild(buildCard());
+  }
+
+  new MutationObserver(function () {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(function () { scheduled = false; ensure(); }, 0);
+  }).observe(app, { childList: true, subtree: true });
+  ensure();
+})();
+"""#
+
 private func matches(_ pattern: String, _ text: String) -> Bool {
 	return (try? NSRegularExpression(pattern: pattern))?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
 }
@@ -190,6 +309,70 @@ final class HTTPService {
 		}
 	}
 
+	private func panelTokenIsValid(_ request: HTTPRequest) -> Bool {
+		if let site = request.headers["sec-fetch-site"]?.lowercased(), site != "same-origin" { return false }
+		guard let candidate = request.headers["x-siri-token"], !candidate.isEmpty,
+			  let raw = store.read("SiriLLMPanelToken"),
+			  let data = raw.data(using: .utf8),
+			  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+			  let saved = object["token"] as? String, saved == candidate,
+			  let time = (object["t"] as? NSNumber)?.doubleValue else { return false }
+		let now = Date().timeIntervalSince1970 * 1000
+		return now >= time && now - time < 2 * 60 * 60 * 1000
+	}
+
+	private func jsonHTTPResponse(_ status: Int, _ object: [String: Any]) -> HTTPResponse {
+		guard let data = try? JSONSerialization.data(withJSONObject: object) else {
+			return HTTPResponse(text: 500, "JSON 编码失败")
+		}
+		return HTTPResponse(status: status, headers: [
+			"Content-Type": "application/json; charset=utf-8",
+			"Cache-Control": "no-store",
+			"X-Content-Type-Options": "nosniff",
+		], body: data)
+	}
+
+	/// 设置面板里的「卸载后保留设置与密钥」开关。只读写本机布尔值，不接触密钥内容。
+	private func handleKeyRetentionAPI(_ request: HTTPRequest) -> HTTPResponse {
+		if request.method != "POST" { return jsonHTTPResponse(405, ["ok": false, "error": "只支持 POST。"]) }
+		if let site = request.headers["sec-fetch-site"]?.lowercased(), site != "same-origin" {
+			return jsonHTTPResponse(403, ["ok": false, "error": "不允许从别的网页调用。"])
+		}
+		guard panelTokenIsValid(request) else {
+			return jsonHTTPResponse(401, ["ok": false, "error": "链接已过期，请回到设置里重新打开。"])
+		}
+		if !request.body.isEmpty {
+			guard let object = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any] else {
+				return jsonHTTPResponse(400, ["ok": false, "error": "提交的内容不是 JSON 对象。"])
+			}
+			if let value = object["keep"] {
+				guard let keep = value as? Bool else {
+					return jsonHTTPResponse(400, ["ok": false, "error": "keep 必须是布尔值。"])
+				}
+				guard setKeepSettingsOnUninstall(layout, keep) else {
+					return jsonHTTPResponse(500, ["ok": false, "error": "写入本机设置失败。"])
+				}
+				logInfo("[settings] 卸载后保留密钥：\(keep ? "开启" : "关闭")")
+			}
+		}
+		return jsonHTTPResponse(200, ["ok": true, "keep": shouldKeepSettingsOnUninstall(layout)])
+	}
+
+	private func injectRetentionToggle(_ response: HTTPResponse) -> HTTPResponse {
+		guard response.status == 200,
+			  let html = String(data: response.body, encoding: .utf8),
+			  html.contains("id=\"app\""), html.contains("id=\"layer\""),
+			  let csp = response.headers.first(where: { $0.key.lowercased() == "content-security-policy" })?.value,
+			  let range = csp.range(of: "nonce-") else { return response }
+		let nonce = String(csp[range.upperBound...].prefix { $0.isHexDigit })
+		guard !nonce.isEmpty, let close = html.range(of: "</body>", options: .backwards) else { return response }
+		var updated = html
+		updated.insert(contentsOf: "<script nonce=\"\(nonce)\">\(retentionPanelScript)</script>\n", at: close.lowerBound)
+		var headers = response.headers
+		headers["Content-Length"] = String(updated.utf8.count)
+		return HTTPResponse(status: response.status, headers: headers, body: Data(updated.utf8))
+	}
+
 	func handle(_ request: HTTPRequest) async -> HTTPResponse {
 		let host = normalizedHostHeader(request.headers["host"])
 		guard Const.managedHosts.contains(host) else {
@@ -216,9 +399,14 @@ final class HTTPService {
 			logInfo("[local] account \(path)")
 			return await invoke("SiriLLM.account.js", timeout: 35, url: absolute, request: request)
 		}
+		if host == Const.oauthHost, path == retentionEndpointPath {
+			logInfo("[local] settings-retention")
+			return handleKeyRetentionAPI(request)
+		}
 		if host == Const.oauthHost, path == Const.entryPath || path.hasPrefix(Const.panelPath) {
 			logInfo("[local] web \(path)")
-			return await invoke("SiriLLM.web.js", timeout: 75, url: absolute, request: request)
+			let response = await invoke("SiriLLM.web.js", timeout: 75, url: absolute, request: request)
+			return injectRetentionToggle(response)
 		}
 		logInfo("[pass] \(host)\(path)")
 		return await forwarder.forward(request, host: host)

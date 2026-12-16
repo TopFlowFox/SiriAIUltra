@@ -370,6 +370,8 @@ func restore(layout: Layout = defaultLayout, quiet: Bool = false, purgeSettings:
 	if purgeSettings {
 		removeSettingsVault(layout)
 		notes.append("已清除卸载后保留的模型设置和密钥")
+	} else if !shouldKeepSettingsOnUninstall(layout) {
+		notes.append("控制面板的“卸载后保留密钥”已关闭：卸载时不保留模型设置和密钥")
 	} else if preserveSettingsForReinstall(layout) {
 		notes.append("已保留保存的模型设置和密钥（重新安装会自动恢复）")
 	}

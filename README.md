@@ -30,7 +30,7 @@
 ./一键管理.command
 ```
 
-脚本会显示当前状态和菜单：`1` 安装 / 更新，`2` 卸载 / 还原（保留模型设置和密钥），`3` 查看完整状态，`4` 彻底卸载（连设置和密钥一起删），`0` 退出。卸载前会再确认一次；操作后会回到菜单，可以马上再选 `1` 装回来。
+脚本会显示当前状态和菜单：`1` 安装 / 更新，`2` 卸载 / 还原（是否保留模型设置和密钥由设置面板开关决定，默认保留），`3` 查看完整状态，`4` 彻底卸载（连设置和密钥一起删），`0` 退出。卸载前会再确认一次；操作后会回到菜单，可以马上再选 `1` 装回来。
 
 选 `1` 时调用 `Native/bin/SiriAIUltraNative install --resources 第三方源码/siri-llm/dist`。安装器会自己通过 `execv /usr/bin/sudo` 重新执行，保持终端 TTY 正常提示密码，然后：
 
@@ -55,9 +55,9 @@ siriaiultra open
 在面板的「模型」页选服务商、填 API Key、点测试、保存。配置保存在
 `/Library/Application Support/SiriAIUltra/var/store/SiriLLMSettings`，后续请求立即生效。
 
-卸载时这份 `SiriLLMSettings`（模型、地址、API 密钥、提示词等）会先被复制到
-`/Library/Application Support/SiriAIUltra.settings/SiriLLMSettings.dat`（root 700/600），
-然后才删除应用目录。重新安装时会自动把它读回 store，不需要重新填写。重装后 PID 会变是正常的——卸载停掉旧进程，安装又启动了一个新进程。
+设置面板的「设置」页有一个开关「卸载后保留设置与密钥」（默认开启）。开启时，卸载会先把这份 `SiriLLMSettings`（模型、地址、API 密钥、提示词等）复制到 `/Library/Application Support/SiriAIUltra.settings/SiriLLMSettings.dat`（root 700/600），然后才删除应用目录；重新安装时会自动读回 store，不需要重新填写。关闭时，卸载会删掉密钥和设置，重装不会恢复。
+
+这个开关自己保存在独立的本机文件里，所以关掉之后即使卸载重装，仍然是关闭状态。开关状态和密钥文件只在本机读写，**不会上传到网络或同步到其他设备**；它们不会被任何远程请求发送。模型调用时，API Key 仍只像平常一样作为鉴权头发送给你自己选择的服务商。重装后 PID 会变是正常的——卸载停掉旧进程，安装又启动了一个新进程。
 
 也可以在安装时用 CLI 直接写设置（原生 Swift CLI 支持同样的便捷参数）：
 
@@ -82,7 +82,7 @@ siriaiultra open
 siriaiultra restore
 # 或者
 ./Native/bin/SiriAIUltraNative restore
-# 或在 一键管理.command 菜单里选 2（保留密钥）
+# 或在 一键管理.command 菜单里选 2（按面板开关决定，默认保留）
 # 如果想连密钥和设置一起删除：
 ./Native/bin/SiriAIUltraNative restore --purge-settings
 # 或在菜单里选 4（彻底卸载）
@@ -94,11 +94,11 @@ siriaiultra restore
 2. 精确恢复安装前的 `/etc/hosts`（如果安装后用户改过 hosts，则只删除标记块）；结束并重启 mDNSResponder 刷新 DNS；
 3. 用 `security remove-trusted-cert` / `delete-certificate` 移除 `SiriAIUltra Local CA` 的信任和钥匙串条目（会弹系统认证窗口）；
 4. 只删除带 `SiriAIUltra CLI launcher` 标记的 `/usr/local/bin/siriaiultra` 启动器；
-5. 默认先把 `SiriLLMSettings` 复制到 `/Library/Application Support/SiriAIUltra.settings/` 留着重装用；`--purge-settings` / 菜单 4 则会删掉这份保留；
+5. 如果面板开关开着（默认），先把 `SiriLLMSettings` 复制到 `/Library/Application Support/SiriAIUltra.settings/` 留着重装用；关着则直接丢弃。`--purge-settings` / 菜单 4 则会删掉这份保留（连开关状态一起清掉）；
 6. 删除 `/Library/Application Support/SiriAIUltra/`（应用、证书、设置、会话、图片、日志）；
 7. 再刷新一次 DNS。
 
-默认的 `restore` 只保留 `SiriLLMSettings`（含模型选择、API 密钥、提示词等），不保留会话记录、图片、面板 token；下次 install 会自动恢复设置并从 vault 取回后删掉 vault。想彻底清干净用 `restore --purge-settings`，或在管理菜单选 `4`。
+开关开着时，`restore` 只保留 `SiriLLMSettings`（含模型选择、API 密钥、提示词等），不保留会话记录、图片、面板 token；下次 install 会自动恢复设置。策略开关（`KeepSettingsOnUninstall`）保留在 vault 里，不会被重新安装删掉；`SiriLLMSettings.dat` 被安装取回后会移走。想彻底清干净（包括开关状态）用 `restore --purge-settings`，或在管理菜单选 `4`。
 
 不修改系统代理、PAC、VPN 或 Network Extension；不会碰其他证书或项目源码。
 
@@ -110,7 +110,7 @@ siriaiultra restore
 | 系统钥匙串 | `SiriAIUltra Local CA` 和 SSL 信任 | 按 CA 指纹/Common Name 移除 |
 | `/Library/LaunchDaemons/com.neartop.siriaiultra.plist` | 以 root 启动 `SiriAIUltraNative daemon` | 卸载并删除 |
 | `/Library/Application Support/SiriAIUltra/` | 二进制、协议资源、证书、store、日志 | 整个删除 |
-| `/Library/Application Support/SiriAIUltra.settings/` | 卸载后保留的 `SiriLLMSettings`（模型设置与 API Key） | 默认保留；restore --purge-settings / 菜单 4 删除 |
+| `/Library/Application Support/SiriAIUltra.settings/` | 卸载后保留的 `SiriLLMSettings`（模型设置与 API Key）及保留开关 | 开关默认开启；关闭时不保留密钥；restore --purge-settings / 菜单 4 全删 |
 | `/usr/local/bin/siriaiultra` | 一个调用原生可执行文件的 sh 启动器 | 只删带本项目标记的启动器 |
 
 ## 和其他改 hosts 的 App 一起用
@@ -206,6 +206,7 @@ open Native/SiriAIUltraNative.xcodeproj
   - 未命中路径透传（结果与 `curl --resolve` 直连真实上游一致）
 - 执行原生 `restore` 并授权系统证书信任后，hosts、plist、app、CLI、证书信任全部清除，DNS 立即回到公网解析；模型设置和密钥默认保留在独立 vault 里。
 - 实测卸载保留设置：在面板保存一个测试密钥 → `restore` → `install` → `/api/state` 的 `saved` 列表恢复出 `Provider/RelayURL/RelayKey/RelayModel/SystemPrompt`，并以 root 读取 store 确认 `RelayKey` 和 `SystemPrompt` 的值与卸载前完全一致。测试完已用面板 reset 清空这些测试设置。PID 由 93825 变为 94108 是重启进程的正常结果。
+- 在 Safari 实际打开设置页，点过新开关（可访问性状态 `AXSwitch=1` + 文案更新）；接口不带 token 返回 401。开关“开”走完整卸载/重装后，`saved` 列表完整恢复；开关“关”再卸载后，日志显示“控制面板的‘卸载后保留密钥’已关闭”，重装后 `saved=[]` 且开关仍保持关闭。测试结束后已把开关恢复为默认开启。
 - 实测把整个托管块从 `/etc/hosts` 删掉并追加外部模拟条目：守护进程约两秒内补回托管块，外部条目完整保留。
 
 未验证的最后一环：这台 Mac 的「Siri AI.app」当前显示“Siri AI 不可用。请打开设置检查状态”，所以真实 Siri 语音/界面触发无法实测；上面是协议级验证。只要在系统设置里把 Siri AI 启用，直接对 Siri 说「问千问……」即可。

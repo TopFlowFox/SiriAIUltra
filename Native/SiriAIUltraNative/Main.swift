@@ -178,8 +178,10 @@ func runCLI() async {
 			_ = try await restore(purgeSettings: purge)
 			if purge {
 				print("还原完成，已同时清除保留的模型设置和密钥。")
-			} else {
+			} else if shouldKeepSettingsOnUninstall(defaultLayout) {
 				print("还原完成。保存的模型设置和密钥已保留，重新安装时会自动恢复；要彻底清除请用 restore --purge-settings。")
+			} else {
+				print("还原完成。控制面板的“卸载后保留设置与密钥”已关闭，模型设置和密钥没有保留。")
 			}
 		case "status":
 			let options = parseOptions(args)

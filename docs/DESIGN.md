@@ -79,29 +79,54 @@ siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键�
 `security verify-cert` 校验。重装会复用仍有效且已被系统信任的证书，否则重新生成
 并先清掉旧的 CA 信任。`identity.p12` 用固定本地口令保护，文件 600，位于 root-only 目录。
 
-`restore` 依次停服务、删 plist、恢复 hosts、删信任/证书、删 CLI、默认先把
-`SiriLLMSettings` 复制到独立的 settings vault，再删整个 root，并结束
-mDNSResponder 刷新 DNS。它可重复执行并容忍文件已不存在。
+`restore` 依次停服务、删 plist、恢复 hosts、删信任/证书、删 CLI，再按面板的
+保留开关决定是否把 `SiriLLMSettings` 复制到独立的 settings vault，然后删整个
+root，并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已不存在。
 
-## 卸载后保留密钥
+## 卸载后保留密钥（面板可开关）
 
 用户要求：卸载 / 重装不能丢掉面板里保存的模型与 API Key。`SiriLLMSettings`
 是上游的唯一设置键，所以只保留它，不保留会话、图片、面板 token、证书等。
 
-- 卸载时（`restore`，不带 `--purge-settings`）如果 store 里有
+- 设置面板「设置」页新增卡片「卸载后保留设置与密钥」，默认开启。卡片是
+  `HTTPService.injectRetentionToggle` 在上游面板 HTML 末尾注入的一段带 CSP nonce
+  的 `<script>`，通过 MutationObserver 在进入设置页时追加 DOM，不修改上游
+  `SiriLLM.web.js` 构建产物。开关状态放在
+  `/Library/Application Support/SiriAIUltra.settings/KeepSettingsOnUninstall.dat`
+  （`"1"`/`"0"`，独立于 `SiriLLMSettings.dat`）。
+- 卸载时（`restore`，不带 `--purge-settings` 且开关为开）如果 store 里有
   `SiriLLMSettings`，用同一个 `KeyValueStore` 格式写到
   `/Library/Application Support/SiriAIUltra.settings/SiriLLMSettings.dat`；
   这个目录在 root 应用目录之外，独立 700/600 权限。
+- 开关关闭时 `restore` 不写这份 `SiriLLMSettings.dat`，并在日志里说明
+  “控制面板的“卸载后保留密钥”已关闭：卸载时不保留模型设置和密钥”。开关本身
+  保留，所以重装后仍是关闭状态，直到用户在面板里重新打开。
 - 重新安装时 `restoreSettingsFromVault` 只在 store 没有设置时读回 vault 的 JSON
-  对象，写回 `store/SiriLLMSettings.dat`，成功后删除 vault。随后才应用 CLI
-  `--set` / `--provider` 等参数；普通“覆盖安装 / 更新”store 本来就在，不碰 vault。
+  对象，写回 `store/SiriLLMSettings.dat`，成功后只删 `SiriLLMSettings.dat`，保留
+  `KeepSettingsOnUninstall.dat`。随后才应用 CLI `--set` / `--provider` 等参数；
+  普通“覆盖安装 / 更新”store 本来就在，不碰 vault。
 - 失败安装的回滚也走 `restore`，不会把现有 vault 覆盖成空文件（只有当前 store
   有设置才写 vault）。
 - 菜单 `4` / `restore --purge-settings` 会删除 vault，作为真正的彻底卸载。
 
 因为 `SiriLLMSettings.dat` 是明文 JSON，仍放在 root-only 路径里；API Key 的
-保护边界和安装态一致。没有把 vault 读进后会留下旧副本：install 成功后 vault
-被移除，下一次卸载再重新捕获最新设置，避免“已清空设置后又被旧 vault 复活”。
+保护边界和安装态一致。install 成功后只移走 `SiriLLMSettings.dat`，所以不会留下
+旧设置副本；“已清空设置后又被旧 vault 复活”的问题不会发生。关闭开关时
+`setKeepSettingsOnUninstall` 会立刻删掉旧 `SiriLLMSettings.dat`。
+
+### 面板开关接口
+
+`POST /siri-llm/api/siriaiultra-retention` 由 Swift 在进入 JS 之前直接处理，
+与上游面板 API 一样检查 `Sec-Fetch-Site: same-origin` 和 `X-Siri-Token`（对比
+`SiriLLMPanelToken` 里的令牌与 t 时间戳，2 小时有效）。body 为空/`{}` 读状态，
+`{"keep":true|false}` 写状态；响应只有 `{"ok":true,"keep":true|false}`，从不返回
+任何 API Key 或设置值。前端脚本只用这个接口切开关，不读上游设置内容。
+
+本地性：vault 的读写函数全部在 Swift 文件 IO；`preserveSettingsForReinstall`、
+`restoreSettingsFromVault`、`setKeepSettingsOnUninstall` 只接收 `Layout` 路径，
+不创建 `URLSession`/网络请求。vault 不参与 `$httpClient` 或任何远程同步。正常
+模型调用仍会把 API Key 作为鉴权头发送给你配置的服务商（这是上游 siri-llm 的
+必要行为），但“保留文件”本身不会上传。
 
 ## hosts 自愈
 
