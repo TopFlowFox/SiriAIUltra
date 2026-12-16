@@ -67,6 +67,7 @@ siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键�
 - root: `/Library/Application Support/SiriAIUltra`
 - app: `<root>/app/SiriAIUltraNative` + `<root>/app/resources/`
 - state: `<root>/var/store/`
+- 设置保留: `/Library/Application Support/SiriAIUltra.settings/SiriLLMSettings.dat`
 - certs: `<root>/var/certs/` (`ca.pem`, `ca.key`, `server.pem`, `server.key`, `identity.p12`)
 - hosts 原文: `<root>/var/hosts.original`
 - plist: `/Library/LaunchDaemons/com.neartop.siriaiultra.plist`
@@ -78,8 +79,29 @@ siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键�
 `security verify-cert` 校验。重装会复用仍有效且已被系统信任的证书，否则重新生成
 并先清掉旧的 CA 信任。`identity.p12` 用固定本地口令保护，文件 600，位于 root-only 目录。
 
-`restore` 依次停服务、删 plist、恢复 hosts、删信任/证书、删 CLI、删整个 root，
-并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已不存在。
+`restore` 依次停服务、删 plist、恢复 hosts、删信任/证书、删 CLI、默认先把
+`SiriLLMSettings` 复制到独立的 settings vault，再删整个 root，并结束
+mDNSResponder 刷新 DNS。它可重复执行并容忍文件已不存在。
+
+## 卸载后保留密钥
+
+用户要求：卸载 / 重装不能丢掉面板里保存的模型与 API Key。`SiriLLMSettings`
+是上游的唯一设置键，所以只保留它，不保留会话、图片、面板 token、证书等。
+
+- 卸载时（`restore`，不带 `--purge-settings`）如果 store 里有
+  `SiriLLMSettings`，用同一个 `KeyValueStore` 格式写到
+  `/Library/Application Support/SiriAIUltra.settings/SiriLLMSettings.dat`；
+  这个目录在 root 应用目录之外，独立 700/600 权限。
+- 重新安装时 `restoreSettingsFromVault` 只在 store 没有设置时读回 vault 的 JSON
+  对象，写回 `store/SiriLLMSettings.dat`，成功后删除 vault。随后才应用 CLI
+  `--set` / `--provider` 等参数；普通“覆盖安装 / 更新”store 本来就在，不碰 vault。
+- 失败安装的回滚也走 `restore`，不会把现有 vault 覆盖成空文件（只有当前 store
+  有设置才写 vault）。
+- 菜单 `4` / `restore --purge-settings` 会删除 vault，作为真正的彻底卸载。
+
+因为 `SiriLLMSettings.dat` 是明文 JSON，仍放在 root-only 路径里；API Key 的
+保护边界和安装态一致。没有把 vault 读进后会留下旧副本：install 成功后 vault
+被移除，下一次卸载再重新捕获最新设置，避免“已清空设置后又被旧 vault 复活”。
 
 ## hosts 自愈
 
@@ -93,7 +115,7 @@ siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键�
 映射到别处”的域名级冲突。`restore` 先 bootout 服务再动 hosts，不会抢回被
 还原掉的块。
 
-## 一键还原与初始状态
+## 卸载与初始状态
 
 - hosts 原文件备份在 `var/hosts.original`；正常情况下还原是逐字节恢复。
 - 若用户后来修改过 hosts，则只移除带 `# >>> SiriAIUltra managed block >>>` 标记的块。

@@ -48,15 +48,24 @@ run_install() {
 }
 
 run_restore() {
+	local purge="${1:-keep}"
 	local answer=""
-	read -r -p "确定卸载并还原吗？会移除 hosts 托管块、证书信任、后台服务和本地数据 [y/N]：" answer || return 0
+	if [ "$purge" = "purge" ]; then
+		read -r -p "确定彻底卸载吗？会移除 hosts 托管块、证书信任、后台服务，并删除已保存的密钥和设置 [y/N]：" answer || return 0
+	else
+		read -r -p "确定卸载并还原吗？会移除 hosts 托管块、证书信任和后台服务；已保存的模型设置和密钥会保留，重装后自动恢复 [y/N]：" answer || return 0
+	fi
 	case "$answer" in
 		y|Y|yes|YES)
 			echo
+			local restore_args=(restore)
+			if [ "$purge" = "purge" ]; then
+				restore_args+=(--purge-settings)
+			fi
 			if [ -x "$NATIVE_BIN" ]; then
-				"$NATIVE_BIN" restore
+				"$NATIVE_BIN" "${restore_args[@]}"
 			elif [ -x /usr/local/bin/siriaiultra ]; then
-				/usr/local/bin/siriaiultra restore
+				/usr/local/bin/siriaiultra "${restore_args[@]}"
 			else
 				echo "找不到可用的 SiriAIUltra 程序，无法还原。"
 				return 1
@@ -64,7 +73,12 @@ run_restore() {
 			local rc=$?
 			echo
 			if [ "$rc" -eq 0 ]; then
-				echo "操作完成：SiriAIUltra 已卸载，系统已还原。"
+				if [ "$purge" = "purge" ]; then
+					echo "操作完成：SiriAIUltra 已彻底卸载，已保存的模型设置和密钥也已删除。"
+				else
+					echo "操作完成：SiriAIUltra 已卸载，系统已还原；模型设置和密钥已保留。"
+					echo "重新选择 1 安装时会自动恢复。"
+				fi
 			else
 				echo "卸载/还原没有完成（退出码 $rc）。"
 			fi
@@ -85,18 +99,23 @@ while true; do
 	show_summary
 	echo
 	echo "  1) 安装 / 更新"
-	echo "  2) 卸载 / 还原（停止服务并恢复系统设置）"
+	echo "  2) 卸载 / 还原（保留已保存的模型设置和密钥，重装自动恢复）"
 	echo "  3) 查看完整状态"
-	echo "  4) 退出"
+	echo "  4) 彻底卸载（停止服务，并删除已保存的密钥和设置）"
+	echo "  0) 退出"
 	echo
-	read -r -p "请输入数字后按回车 [1-4]：" choice || { echo; echo "已退出。"; break; }
+	read -r -p "请输入数字后按回车 [0-4]：" choice || { echo; echo "已退出。"; break; }
 	case "$choice" in
 		1)
 			run_install
 			pause
 			;;
 		2)
-			run_restore
+			run_restore keep
+			pause
+			;;
+		4)
+			run_restore purge
 			pause
 			;;
 		3)
@@ -110,12 +129,12 @@ while true; do
 			fi
 			pause
 			;;
-		4|q|Q)
+		0|q|Q)
 			echo "已退出。"
 			break
 			;;
 		*)
-			echo "无效输入，请输入 1、2、3 或 4。"
+			echo "无效输入，请输入 0、1、2、3 或 4。"
 			;;
 	esac
 done

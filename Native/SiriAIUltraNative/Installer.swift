@@ -332,6 +332,9 @@ func install(_ layout: Layout = defaultLayout, settings: [String: String] = [:],
 
 		try writeTextPreservingFile(layout.hostsFile, try applyManagedHostsBlock(hostsBefore))
 		flushDNS()
+		if restoreSettingsFromVault(layout) {
+			logInfo("[settings] 已从上次卸载保留的备份加载 SiriLLMSettings")
+		}
 		seedSettings(layout, settings)
 		try writeLaunchdPlist(layout)
 		try bootstrapService(layout.launchdPlist)
@@ -354,7 +357,7 @@ func install(_ layout: Layout = defaultLayout, settings: [String: String] = [:],
 	}
 }
 
-func restore(layout: Layout = defaultLayout, quiet: Bool = false) async throws -> [String] {
+func restore(layout: Layout = defaultLayout, quiet: Bool = false, purgeSettings: Bool = false) async throws -> [String] {
 	if !isRoot() { throw ToolError.message("还原需要管理员权限") }
 	var notes: [String] = []
 	let manifest = readManifest(layout)
@@ -363,6 +366,12 @@ func restore(layout: Layout = defaultLayout, quiet: Bool = false) async throws -
 	if FileManager.default.fileExists(atPath: layout.launchdPlist) {
 		try? FileManager.default.removeItem(atPath: layout.launchdPlist)
 		notes.append("已移除 launchd 自启项")
+	}
+	if purgeSettings {
+		removeSettingsVault(layout)
+		notes.append("已清除卸载后保留的模型设置和密钥")
+	} else if preserveSettingsForReinstall(layout) {
+		notes.append("已保留保存的模型设置和密钥（重新安装会自动恢复）")
 	}
 	do {
 		let current = try readText(layout.hostsFile)

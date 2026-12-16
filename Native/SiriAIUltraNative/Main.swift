@@ -15,7 +15,9 @@ SiriAIUltra \(Const.version)（Swift 原生版）
       --api-format <openai|anthropic>
       --set NAME=VALUE       直接写 siri-llm 的设置（可重复）
   SiriAIUltraNative status
-  SiriAIUltraNative restore
+  SiriAIUltraNative restore [--purge-settings]
+      默认保留已保存的模型设置/密钥，重新安装后自动恢复；
+      --purge-settings 连这份保留的设置也一起删掉。
   SiriAIUltraNative logs [行数]
   SiriAIUltraNative open
   SiriAIUltraNative daemon [--port <n>]
@@ -51,7 +53,7 @@ func parseOptions(_ argv: [String]) -> ParsedOptions {
 		name = parts[0]
 		let hasInline = parts.count == 2
 		let inlineValue = hasInline ? parts[1] : nil
-		if ["help", "no-start"].contains(name) && !hasInline {
+		if ["help", "no-start", "purge-settings"].contains(name) && !hasInline {
 			parsed.flags.insert(name)
 			continue
 		}
@@ -170,10 +172,15 @@ func runCLI() async {
 			printInstallSummary()
 		case "restore":
 			let options = parseOptions(args)
-			if options.flags.contains("help") { print("用法：SiriAIUltraNative restore\n停止服务并恢复安装前的 hosts、证书信任、自启项和命令。"); return }
+			if options.flags.contains("help") { print("用法：SiriAIUltraNative restore [--purge-settings]\n停止服务并恢复安装前的 hosts、证书信任、自启项和命令。默认保留已保存的模型设置/密钥；加 --purge-settings 会连它一起删除。"); return }
 			try ensureAdminOrReexec()
-			_ = try await restore()
-			print("还原完成。")
+			let purge = options.flags.contains("purge-settings")
+			_ = try await restore(purgeSettings: purge)
+			if purge {
+				print("还原完成，已同时清除保留的模型设置和密钥。")
+			} else {
+				print("还原完成。保存的模型设置和密钥已保留，重新安装时会自动恢复；要彻底清除请用 restore --purge-settings。")
+			}
 		case "status":
 			let options = parseOptions(args)
 			if options.flags.contains("help") { print("用法：SiriAIUltraNative status\n查看安装、hosts 和 launchd 服务状态。"); return }
