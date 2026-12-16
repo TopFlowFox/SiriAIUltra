@@ -21,7 +21,7 @@ targets:
       path: SiriAIUltraNative/Info.plist
       properties:
         CFBundleDisplayName: SiriAIUltraNative
-        CFBundleShortVersionString: "0.2.0"
+        CFBundleShortVersionString: "1.0"
         CFBundleVersion: "2"
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
@@ -34,6 +34,15 @@ targets:
         DEVELOPMENT_TEAM: ""
         ENABLE_HARDENED_RUNTIME: NO
         GENERATE_INFOPLIST_FILE: NO
+    preBuildScripts:
+      - name: "Sync VERSION"
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          VERSION="$(tr -d '[:space:]' < "$SRCROOT/../VERSION")"
+          test -n "$VERSION"
+          printf '// Generated from repo-root VERSION by the Xcode pre-build script. Do not edit.\nenum GeneratedVersion {\n\tstatic let value = "%s"\n}\n' "$VERSION" > "$SRCROOT/SiriAIUltraNative/GeneratedVersion.swift"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$SRCROOT/SiriAIUltraNative/Info.plist"
     dependencies:
       - sdk: Network.framework
       - sdk: JavaScriptCore.framework

@@ -119,7 +119,18 @@ private let retentionPanelScript = #"""
     var title = document.querySelector("#app .page-title");
     var page = document.querySelector("#app .page");
     if (!title || !page || title.textContent !== t("设置")) return;
-    page.appendChild(buildCard());
+    // 用和普通卡片相同的 .slot 容器，才能拿到卡与卡之间的 12px 间距。
+    var slot = el("div", "slot", undefined);
+    slot.appendChild(buildCard());
+    // 设置页的最后一张固定卡片是「关于」。把保留设置插到它前面，
+    // 这样关于总在最底下，同时和其他卡片保持一致的间距。
+    var about = null;
+    for (var i = page.children.length - 1; i >= 0; i--) {
+      var child = page.children[i];
+      if (child.classList && child.classList.contains("slot")) { about = child; break; }
+    }
+    if (about) page.insertBefore(slot, about);
+    else page.appendChild(slot);
   }
 
   new MutationObserver(function () {

@@ -1,6 +1,6 @@
 {
   "name": "siriaiultra-dsh-bridge",
-  "version": "0.1.0",
+  "version": "1.0",
   "private": true,
   "type": "module",
   "description": "SiriAIUltra 本地桥接：让 Siri 的提问进入固定的 DeepSeek Harness 会话。",

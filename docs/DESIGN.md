@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | CLI / 安装器 | Swift + Foundation | `install`、`restore`、`status`、`logs`、`open`、`daemon`；hosts、证书、信任、LaunchDaemon、设置文件、一键还原 |
 | HTTPS 服务 | Swift + Network.framework | `NWListener` 绑定 `127.0.0.1:443`，NWProtocolTLS 提供本地证书，手写 HTTP/1.1 解析与响应编码 |
-| 协议逻辑 | 上游 siri-llm 1.6.2 `dist/*.js`，运行在系统 JavaScriptCore | 解析千问请求、构造模型调用、SSE 事件、写作/视觉/画图、账号、设置面板后端 |
+| 协议逻辑 | 上游 siri-llm 快照 `dist/*.js`，运行在系统 JavaScriptCore | 解析千问请求、构造模型调用、SSE 事件、写作/视觉/画图、账号、设置面板后端 |
 | 宿主桥 | Swift | 为 JSCore 注入 Surge 全局 API（`$request`、`$argument`、`$done`、`$persistentStore`、`$httpClient`、`$notification`、`$environment`、`$script`） |
 | 存储 | Swift + 文件 | 与 siri-llm 同步写兼容的“一键一文件”字符串键值库，供设置/会话/图片/统计使用 |
 | 透传 | Swift + `NWConnection` + 系统 `dig` | 未命中的主机路径绕过 `/etc/hosts` 直接连真实千问服务器；使用公共 DNS 解析 |
@@ -57,7 +57,7 @@
 保存的 JS 回调函数继续执行 Promise 链。
 
 请求体与响应体的转换全部在 Swift 中完成，不经过 Node。`$argument` 是写死的
-siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriAIUltraSettings` 键中并由上游
+siri-llm 快照默认参数 JSON；用户设置保存在 `SiriAIUltraSettings` 键中并由上游
 `loadArgs()` 合并，与上游参数/设置面板模型一致。
 
 ## 系统集成

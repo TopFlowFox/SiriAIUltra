@@ -2,7 +2,7 @@ import Foundation
 
 enum Const {
 	static let productName = "SiriAIUltra"
-	static let version = "0.2.0"
+	static let version = GeneratedVersion.value
 	static let siriHost = "prod-yabuli.qianwen.com"
 	static let oauthHost = "oauth2-open.qianwen.com"
 	static let imageHost = "yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com"

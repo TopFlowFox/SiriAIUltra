@@ -267,7 +267,7 @@ window.__ModuleLoader__.load({
       return h('div', { style: S.page },
         h('style', null,
           '.siriaiultra-open:hover{text-decoration:underline!important}.siriaiultra-option:focus-visible{outline:none;text-decoration:underline;text-underline-offset:3px}'),
-        h('h2', { style: S.heading }, 'SiriAIUltra'),
+        h('h2', { style: S.heading }, state && state.version ? 'SiriAIUltra ' + state.version : 'SiriAIUltra'),
         h('p', { style: S.lead }, t('Siri 的提问默认交给 Harness。想改用 SiriAIUltra 自己的服务商和模型时，在这里切到「SiriAIUltra 自有模型」，再打开控制面板的「模型」页配置。')),
         h('label', { style: S.languageBar, htmlFor: 'siriaiultra-language' },
           t('界面语言'),

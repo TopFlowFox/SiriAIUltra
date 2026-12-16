@@ -19,8 +19,14 @@ const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif
 
 let packageVersion = "0.0.0";
 try {
-	packageVersion = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version ?? packageVersion;
-} catch {}
+	const projectVersion = readFileSync(new URL("../VERSION", import.meta.url), "utf8").trim();
+	if (projectVersion) packageVersion = projectVersion;
+	else throw new Error("empty VERSION");
+} catch {
+	try {
+		packageVersion = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version ?? packageVersion;
+	} catch {}
+}
 
 function sendJson(res, status, value) {
 	if (res.headersSent) return;

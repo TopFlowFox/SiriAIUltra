@@ -10,6 +10,7 @@
 		1268B0BCD51BFC2B290765FAB8876C56 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DE185221B7564EB83864756F4AD9ACE /* Main.swift */; };
 		24D676E08AB9091F65A29A13B0A88AA8 /* HTTPCommon.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFA9A8D201002A0116823F60AC486B06 /* HTTPCommon.swift */; };
 		37F26A8B19A3217DAAA6F4FE9EC06C95 /* HTTPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DC9DA3B43BB29A3B256CCF1FDAE00CD /* HTTPServer.swift */; };
+		56811CE9E142B78AE76BB1579B0739E9 /* GeneratedVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E82F5973B9FEB77FFC04EA355AEA7E /* GeneratedVersion.swift */; };
 		6A090FC116FDEB0FCFB4EDBB99D51E1E /* Forwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 679DABBCCE73C598797E48E8BAC151A7 /* Forwarder.swift */; };
 		746B6C9420B26BD417950E8F812D96DF /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEB77EFB63A464B85B43FA8B3AFA613 /* Constants.swift */; };
 		7F69BA046D73E03664EBAFBE5B93D9C1 /* JSBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D75B068269AB8EA6F9DDB574BACE72C /* JSBridge.swift */; };
@@ -41,6 +42,7 @@
 		AEB555F73860C45632357A941E5C9728 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		AFEB77EFB63A464B85B43FA8B3AFA613 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
 		BFA9A8D201002A0116823F60AC486B06 /* HTTPCommon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPCommon.swift; sourceTree = "<group>"; };
+		D7E82F5973B9FEB77FFC04EA355AEA7E /* GeneratedVersion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneratedVersion.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -71,6 +73,7 @@
 				6122338530DDA581683C00D11FE2D173 /* Certificates.swift */,
 				AFEB77EFB63A464B85B43FA8B3AFA613 /* Constants.swift */,
 				679DABBCCE73C598797E48E8BAC151A7 /* Forwarder.swift */,
+				D7E82F5973B9FEB77FFC04EA355AEA7E /* GeneratedVersion.swift */,
 				2FE90EF9083124FFE14C2F296519E232 /* HarnessBridge.swift */,
 				9C8FDD3408033D1350ADD0E1A413F87D /* Hosts.swift */,
 				BFA9A8D201002A0116823F60AC486B06 /* HTTPCommon.swift */,
@@ -110,6 +113,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 43A9BDDEDF114DBC38613EDE17154599 /* Build configuration list for PBXNativeTarget "SiriAIUltraNative" */;
 			buildPhases = (
+				F419B7BEA22CA124905F1D4FCBC733FE /* Sync VERSION */,
 				E2FDD3DD08AD86F5F15B97F990EA66C5 /* Sources */,
 				7C54A01B097C57970D3EF2EA30C5D805 /* Frameworks */,
 			);
@@ -152,6 +156,27 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		F419B7BEA22CA124905F1D4FCBC733FE /* Sync VERSION */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Sync VERSION";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nVERSION=\"$(tr -d '[:space:]' < \"$SRCROOT/../VERSION\")\"\ntest -n \"$VERSION\"\nprintf '// Generated from repo-root VERSION by the Xcode pre-build script. Do not edit.\\nenum GeneratedVersion {\\n\\tstatic let value = \"%s\"\\n}\\n' \"$VERSION\" > \"$SRCROOT/SiriAIUltraNative/GeneratedVersion.swift\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $VERSION\" \"$SRCROOT/SiriAIUltraNative/Info.plist\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		E2FDD3DD08AD86F5F15B97F990EA66C5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -160,6 +185,7 @@
 				97875D5C9DB63A73CC604E7E38280DA3 /* Certificates.swift in Sources */,
 				746B6C9420B26BD417950E8F812D96DF /* Constants.swift in Sources */,
 				6A090FC116FDEB0FCFB4EDBB99D51E1E /* Forwarder.swift in Sources */,
+				56811CE9E142B78AE76BB1579B0739E9 /* GeneratedVersion.swift in Sources */,
 				24D676E08AB9091F65A29A13B0A88AA8 /* HTTPCommon.swift in Sources */,
 				37F26A8B19A3217DAAA6F4FE9EC06C95 /* HTTPServer.swift in Sources */,
 				A7619398F913B49D8E8BAE1D5DA9B704 /* HarnessBridge.swift in Sources */,
