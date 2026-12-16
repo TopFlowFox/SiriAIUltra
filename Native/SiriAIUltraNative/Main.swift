@@ -8,6 +8,7 @@ SiriAIUltra \(Const.version)（Swift 原生版）
 用法：
   SiriAIUltraNative install [选项]
       --resources <dir>      siri-llm dist 目录（默认向上/向下找 第三方源码/siri-llm/dist）
+      --no-open              安装成功后不自动打开控制面板
       --provider <grok|claude|openai|gemini|deepseek|relay>
       --api-key <key>        配合 --provider；relay 时写 RelayKey
       --model <name>         配合 --provider；relay 时写 RelayModel
@@ -53,7 +54,7 @@ func parseOptions(_ argv: [String]) -> ParsedOptions {
 		name = parts[0]
 		let hasInline = parts.count == 2
 		let inlineValue = hasInline ? parts[1] : nil
-		if ["help", "no-start", "purge-settings"].contains(name) && !hasInline {
+		if ["help", "no-start", "purge-settings", "no-open"].contains(name) && !hasInline {
 			parsed.flags.insert(name)
 			continue
 		}
@@ -146,6 +147,44 @@ private func printInstallSummary() {
 	""")
 }
 
+ /// 安装成功后用默认浏览器打开一次控制面板。
+ /// sudo 之后进程是 root，直接在 root 会话里 open 不一定落到当前桌面，所以用
+ /// launchctl asuser 切到控制台用户的 GUI 会话再调 /usr/bin/open。
+private func openControlPanelAfterInstall() {
+	let url = Const.panelURL
+	if geteuid() == 0 {
+		var uid: String?
+		if let stats = try? runProcess("/usr/bin/stat", ["-f", "%Su", "/dev/console"], allowFailure: true),
+		   stats.status == 0 {
+			let user = stats.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+			if !user.isEmpty, user != "root",
+			   let idResult = try? runProcess("/usr/bin/id", ["-u", user], allowFailure: true),
+			   idResult.status == 0 {
+				uid = idResult.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+			}
+		}
+		if uid == nil, let envUID = ProcessInfo.processInfo.environment["SUDO_UID"], envUID != "0" {
+			uid = envUID
+		}
+		if let uid = uid,
+		   let result = try? runProcess("/bin/launchctl", ["asuser", uid, "/usr/bin/open", url], allowFailure: true),
+		   result.status == 0 {
+			logInfo("[panel] 已在默认浏览器打开控制面板")
+			return
+		}
+	}
+	do {
+		let result = try runProcess("/usr/bin/open", [url], allowFailure: true)
+		if result.status == 0 {
+			logInfo("[panel] 已在默认浏览器打开控制面板")
+		} else {
+			logError("[panel] 自动打开控制面板失败，请手动打开：\(url)")
+		}
+	} catch {
+		logError("[panel] 自动打开控制面板失败，请手动打开：\(url)")
+	}
+}
+
 func runCLI() async {
 	var args = Array(CommandLine.arguments.dropFirst())
 	let command: String
@@ -170,6 +209,9 @@ func runCLI() async {
 			let outcome = try await install(settings: settings, resources: options.values["resources"])
 			logInfo("[install] 安装完成（版本 \(outcome.version)，\(outcome.certs.created ? "新建证书" : "复用证书")）")
 			printInstallSummary()
+			if !options.flags.contains("no-open") {
+				openControlPanelAfterInstall()
+			}
 		case "restore":
 			let options = parseOptions(args)
 			if options.flags.contains("help") { print("用法：SiriAIUltraNative restore [--purge-settings]\n停止服务并恢复安装前的 hosts、证书信任、自启项和命令。默认保留已保存的模型设置/密钥；加 --purge-settings 会连它一起删除。"); return }

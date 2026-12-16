@@ -79,6 +79,13 @@ siri-llm 1.6.2 默认参数 JSON；用户设置保存在 `SiriLLMSettings` 键�
 `security verify-cert` 校验。重装会复用仍有效且已被系统信任的证书，否则重新生成
 并先清掉旧的 CA 信任。`identity.p12` 用固定本地口令保护，文件 600，位于 root-only 目录。
 
+`install` 成功并已在 443 端口提供对外的 TLS 服务后，CLI（`Main.swift` 的
+`openControlPanelAfterInstall`）会用默认浏览器打开一次控制面板
+`https://oauth2-open.qianwen.com/gateway/oauth/banned`。daemon 是 root 运行，直接
+`open` 不一定落在当前桌面，因此先读 `/dev/console` 的当前用户，通过
+`launchctl asuser <uid> /usr/bin/open <url>` 打开；拿不到 uid 时退回直接 `open`。
+`install --no-open` 可跳过这次自动打开。
+
 `restore` 依次停服务、删 plist、恢复 hosts、删信任/证书、删 CLI，再按面板的
 保留开关决定是否把 `SiriLLMSettings` 复制到独立的 settings vault，然后删整个
 root，并结束 mDNSResponder 刷新 DNS。它可重复执行并容忍文件已不存在。

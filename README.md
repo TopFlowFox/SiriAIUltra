@@ -32,6 +32,8 @@
 
 脚本会显示当前状态和菜单：`1` 安装 / 更新，`2` 卸载 / 还原（是否保留模型设置和密钥由设置面板开关决定，默认保留），`3` 查看完整状态，`4` 彻底卸载（连设置和密钥一起删），`0` 退出。卸载前会再确认一次；操作后会回到菜单，可以马上再选 `1` 装回来。
 
+选 `1` 安装 / 更新成功后，会自动用默认浏览器打开一次控制面板（走 `launchctl asuser` 到控制台用户的 GUI 会话）。脚本里做自动化安装可以给 `SiriAIUltraNative install` 加 `--no-open` 跳过这次打开。
+
 选 `1` 时调用 `Native/bin/SiriAIUltraNative install --resources 第三方源码/siri-llm/dist`。安装器会自己通过 `execv /usr/bin/sudo` 重新执行，保持终端 TTY 正常提示密码，然后：
 
 1. 停掉正在运行的旧服务、确认 443 端口空闲；
@@ -207,6 +209,7 @@ open Native/SiriAIUltraNative.xcodeproj
 - 执行原生 `restore` 并授权系统证书信任后，hosts、plist、app、CLI、证书信任全部清除，DNS 立即回到公网解析；模型设置和密钥默认保留在独立 vault 里。
 - 实测卸载保留设置：在面板保存一个测试密钥 → `restore` → `install` → `/api/state` 的 `saved` 列表恢复出 `Provider/RelayURL/RelayKey/RelayModel/SystemPrompt`，并以 root 读取 store 确认 `RelayKey` 和 `SystemPrompt` 的值与卸载前完全一致。测试完已用面板 reset 清空这些测试设置。PID 由 93825 变为 94108 是重启进程的正常结果。
 - 在 Safari 实际打开设置页，点过新开关（可访问性状态 `AXSwitch=1` + 文案更新）；接口不带 token 返回 401。开关“开”走完整卸载/重装后，`saved` 列表完整恢复；开关“关”再卸载后，日志显示“控制面板的‘卸载后保留密钥’已关闭”，重装后 `saved=[]` 且开关仍保持关闭。测试结束后已把开关恢复为默认开启。
+- 安装成功后的自动打开：实际走了一遍不带 `--no-open` 的安装，日志显示 `[panel] 已在默认浏览器打开控制面板`，Safari 自动出现了一个 `https://oauth2-open.qianwen.com/siri-llm/?t=…` 的控制面板窗口。
 - 实测把整个托管块从 `/etc/hosts` 删掉并追加外部模拟条目：守护进程约两秒内补回托管块，外部条目完整保留。
 
 未验证的最后一环：这台 Mac 的「Siri AI.app」当前显示“Siri AI 不可用。请打开设置检查状态”，所以真实 Siri 语音/界面触发无法实测；上面是协议级验证。只要在系统设置里把 Siri AI 启用，直接对 Siri 说「问千问……」即可。
