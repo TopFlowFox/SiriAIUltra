@@ -3,6 +3,7 @@ import Network
 import Security
 
 private let retentionEndpointPath = "/siri-llm/api/siriaiultra-retention"
+private let harnessConnectionAPIPath = "/siri-llm/api/connection"
 
 private let retentionPanelScript = #"""
 (function () {
@@ -366,6 +367,55 @@ final class HTTPService {
 		return jsonHTTPResponse(200, ["ok": true, "keep": shouldKeepSettingsOnUninstall(layout)])
 	}
 
+	/// 控制面板的「连接」页：读取 DSH 插件状态，或切换 Harness / 自有模型。
+	/// 仍然只接受本机面板自己的访问令牌，并且只访问发现文件里登记的 loopback 地址。
+	private func handleHarnessConnectionAPI(_ request: HTTPRequest) async -> HTTPResponse {
+		if request.method != "POST" { return jsonHTTPResponse(405, ["ok": false, "error": "只支持 POST。"]) }
+		if let site = request.headers["sec-fetch-site"]?.lowercased(), site != "same-origin" {
+			return jsonHTTPResponse(403, ["ok": false, "error": "不允许从别的网页调用。"])
+		}
+		guard panelTokenIsValid(request.headers["x-siri-token"]) else {
+			return jsonHTTPResponse(401, ["ok": false, "error": "链接已过期，请回到设置里重新打开。"])
+		}
+		let object: [String: Any]
+		if request.body.isEmpty {
+			object = [:]
+		} else {
+			guard let parsed = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any] else {
+				return jsonHTTPResponse(400, ["ok": false, "error": "提交的内容不是 JSON 对象。"])
+			}
+			object = parsed
+		}
+		let action = object["action"] as? String ?? "state"
+		guard let info = HarnessBridge.discover() else {
+			if action == "backend" { return jsonHTTPResponse(200, ["ok": false, "error": "还没发现 DeepSeek Harness 的 SiriAIUltra 桥接插件。"]) }
+			return jsonHTTPResponse(200, ["ok": true, "available": false, "online": false])
+		}
+		switch action {
+		case "state":
+			return jsonHTTPResponse(200, await HarnessBridge.liveStatus(info))
+		case "backend":
+			guard let backend = object["backend"] as? String, backend == "harness" || backend == "direct" else {
+				return jsonHTTPResponse(400, ["ok": false, "error": "backend 只能是 harness 或 direct。"])
+			}
+			return jsonHTTPResponse(200, await HarnessBridge.switchBackend(info, to: backend))
+		default:
+			return jsonHTTPResponse(400, ["ok": false, "error": "未知的连接操作。"])
+		}
+	}
+
+	/// 在 web-api.mjs 里，`view.harness` 是控制面板看见的「连接」状态。
+	/// 通过本次 JS 调用的只读 store override 传入，不把插件的 bearer token 交给页面。
+	private func harnessSnapshotOverrides() async -> [String: String] {
+		guard let info = HarnessBridge.discover() else {
+			return ["SiriAIUltraHarnessStatus": "{\"ok\":true,\"available\":false,\"online\":false}"]
+		}
+		let status = await HarnessBridge.liveStatus(info)
+		guard let data = try? JSONSerialization.data(withJSONObject: status),
+			  let text = String(data: data, encoding: .utf8) else { return [:] }
+		return ["SiriAIUltraHarnessStatus": text]
+	}
+
 	private func injectRetentionToggle(_ response: HTTPResponse) -> HTTPResponse {
 		guard response.status == 200,
 			  let html = String(data: response.body, encoding: .utf8),
@@ -418,9 +468,14 @@ final class HTTPService {
 			logInfo("[local] settings-retention")
 			return handleKeyRetentionAPI(request)
 		}
+		if host == Const.oauthHost, path == harnessConnectionAPIPath {
+			logInfo("[local] harness-connection")
+			return await handleHarnessConnectionAPI(request)
+		}
 		if host == Const.oauthHost, path == Const.entryPath || path.hasPrefix(Const.panelPath) {
 			logInfo("[local] web \(path)")
-			let response = await invoke("SiriAIUltra.web.js", timeout: 75, url: absolute, request: request)
+			let overrides = path.hasPrefix(Const.panelPath + "api/") ? await harnessSnapshotOverrides() : [:]
+			let response = await invoke("SiriAIUltra.web.js", timeout: 75, url: absolute, request: request, storeOverrides: overrides)
 			return injectRetentionToggle(response)
 		}
 		logInfo("[pass] \(host)\(path)")

@@ -157,9 +157,11 @@ siriaiultra restore
 也可以在 DSH 的插件管理里选择本地目录 `dsh-plugin/`。装好并启动/重载 DSH 后：
 
 - 插件在 DSH 已有的本地 Web 服务上登记 `/api/siriaiultra`，把端口、随机令牌和固定会话号写到 `~/.dsh/siriaiultra-bridge.json`（权限 600）。不另开公网端口。
-- SiriAIUltra 每次处理 Siri 请求前读这个文件并 `GET /status` 探测；通了就给本次 `SiriAIUltra.request.js` 的内存设置覆盖成 `Provider=relay`、`RelayURL=<base>/v1`、`RelayKey=<随机令牌>`、`RelayModel=siriaiultra-harness`、`Timeout=110`。**不写回 `SiriAIUltraSettings.dat`**，控制面板里原来的模型/密钥保持不动。
+- SiriAIUltra 每次处理 Siri 请求前读这个文件并 `GET /status` 探测；通了就给本次 `SiriAIUltra.request.js` 的内存设置覆盖成 `Provider=relay`、`RelayURL=<base>/v1`、`RelayKey=<随机令牌>`、`RelayModel=siriaiultra-harness`、`Timeout=110`、`HarnessSessionId=<固定 Harness 会话号>`。**不写回 `SiriAIUltraSettings.dat`**，控制面板里原来的模型/密钥保持不动。
 - 所有 Siri 对话的提问都发给插件保存的**同一个 DeepSeek Harness 会话**：Siri 自己换会话、一小时过期、插件或 Harness 重启都不会换。如果这个会话在 Harness 里被**删除或归档**，下一次 Siri 提问（Harness 模式下）会自动新建一个并继续固定使用新会话，不会默默回到旧会话。插件同一时间只处理一个提问，后一个排队等前一个完成，避免回复串。
 - 插件只取 Siri 请求里最后一条 user 消息：文字和图片按原顺序送进 Harness（图片的数据 URL 变成 DSH 的图片附件，会话里能直接看到截图）；Harness 的最终 assistant 文字按 OpenAI 兼容响应返回，再由 `SiriAIUltra.request.js` 包成原来的 Siri SSE。截图体积上限跟 Swift 入口一致，是 16 MB。
+- Harness 模式下，Siri 的本地聊天记录也用固定 Harness 会话号作键，不再用每条 Siri 请求自己的临时会话号；多轮提问会累加在「聊天记录」的同一张会话卡里（`SiriAIUltraSessions[HarnessSessionId]`），直到该 DSH 会话被替换。旧的按消息拆开的记录没有来源标记，保留原样，不会硬混进自有模型的历史。
+- 控制面板侧边栏新增「连接」页（`/siri-llm/api/connection`，只接受本机 panel token）：读取 DeepSeek Harness 桥接的在线/固定会话/空闲或排队状态，并可在 **DeepSeek Harness** 与 **SiriAIUltra 自有模型** 之间切换；切换复用插件的 `/api/siriaiultra/backend`，写入同一个 `backend` 字段。Harness 在线时概览顶部显示 `Harness / DeepSeek Harness / 已连接`，密钥行显示「Harness设置」链接到连接页，设置页账号名行仍显示模型名称。
 - **DeepSeek Harness 桌面版**的设置里会多出「SiriAIUltra」一页：显示桥接/固定会话状态；「Siri 使用哪个后端？」可以在 **DeepSeek Harness** 和 **SiriAIUltra 自有模型** 之间即时切换；下面的「打开 SiriAIUltra 控制面板 ↗」会在默认浏览器打开现在的设置面板。选自有模型后去控制面板的「模型」页配置 Provider、API Key 和模型。切换会写进 `~/.dsh/siriaiultra-bridge.json` 的 `backend` 字段，不用重启 DSH 或 SiriAIUltra。
 - 也可以停用/卸载插件（或退出 DSH）→ `/status` 探测失败 → SiriAIUltra 自动回退到控制面板里已有的模型设置。两种方式都不会改写控制面板里保存的模型设置。
 - 普通 Siri 对话的文字和截图已接；视觉智能、写作工具和画图还没有专门的格式适配。单次等待上限约 100 秒；如果 Harness 正在等审批或提问（`input-required`），桥接会取消这一轮并返回 502，Siri 显示「DeepSeek Harness 正在等待审批或提问，请到 Harness 处理后再问。」。DSH 必须一直运行着。
@@ -255,9 +257,10 @@ open Native/SiriAIUltraNative.xcodeproj
 - DeepSeek Harness 桥接：在本机 DSH `0.3.0-rc.2` 安装 `siriaiultra-dsh-bridge 0.1.0` 并启用，`GET /api/siriaiultra/status` 返回 200；连续两次 `POST /api/siriaiultra/v1/chat/completions` 使用同一个 session id，第二次答出了第一次让它回复的那句话。实际发与 Siri 同构的 `POST https://prod-yabuli.qianwen.com/v1/sessions/siri-harness-e2e/responses` 返回 200，SSE 最终内容为「桥接测试成功。」，daemon.log 有 `[harness] 使用 DeepSeek Harness 会话 …`。请求前后 `SiriAIUltraSettings` 的 Provider 仍是 relay、RelayURL/RelayModel 没有被覆盖成 loopback/harness。
 - DSH 设置页：在 DSH Desktop 的设置侧栏实际点开「SiriAIUltra」页，显示桥接在线、固定会话已建立、后端按钮；点「SiriAIUltra 自有模型」后页面值切到 selected、`backend` 文件变为 `direct`，此时 Siri 同构请求日志只出现 `[local] request …siri-direct-e2e…` 并回答了「直连通」；切回 DeepSeek Harness 后 `backend` 为 `harness`，请求日志出现 `[harness] 使用…同一个 session…` 并回答「切回成功。」。设置页里的「打开 SiriAIUltra 控制面板 ↗」点击后 Safari 打开了「SiriAIUltra」控制面板。测试结束后后端恢复为 `harness`。
 - 实测把整个托管块从 `/etc/hosts` 删掉并追加外部模拟条目：守护进程约两秒内补回托管块，外部条目完整保留。
-- 品牌重命名：全仓库文字检索旧品牌名（包括中文界面名）为 0；上游 5 个 JS bundle 文件改名为 `SiriAIUltra.*.js` 并重建，629 项上游测试 625 通过/0 失败/4 跳过。升级安装时 4 个旧前缀的 store 键被自动迁移成新键（有安装日志），`api/state` 仍能读到已保存的 4 项设置和 4 段聊天记录；一次 Siri 同构 HTTPS 请求返回 200、内容为「改名成功。」。
+- 品牌重命名：全仓库文字检索旧品牌名（包括中文界面名）为 0；上游 5 个 JS bundle 文件改名为 `SiriAIUltra.*.js` 并重建，634 项上游测试 630 通过/0 失败/4 跳过。升级安装时 4 个旧前缀的 store 键被自动迁移成新键（有安装日志），`api/state` 仍能读到已保存的 4 项设置和 4 段聊天记录；一次 Siri 同构 HTTPS 请求返回 200、内容为「改名成功。」。
 - 界面本地化：在 Safari 的控制面板里用界面语言下拉实际切过 English、日本語、한국어，再切回「跟随系统」；导航、设置字段、Swift 注入的保留设置卡片和动态统计文案都随之切换，刷新后仍保留所选语言。DSH 桌面版的「SiriAIUltra」设置页在真实窗口里依次切到 English、日本語、한국어、再切回「跟随系统」，下拉和页面文案即时更新。新增 2 项界面语言测试（默认跟系统与显式选择、写入 `localStorage` 后重开保持）。
 - Siri 截图转发：用与 Siri 同构的 `/v1/sessions/.../responses` 请求发送文字「请看这张截图……」和一张 640×360 的 JPEG，SSE 回复 `SCREEN-42`；固定 Harness 会话的 user message 里有文字和 `image` 附件（22801 字节），DSH 桌面版的无障碍树里出现「Siri screenshot，点击查看原图」图片和 `SCREEN-42`。另发一张 1200×800（534742 字节）的图回复 `LARGE-77`，确认超过旧的 256 KB 请求体上限也能走通。`node --test dsh-plugin/test/image-input.test.mjs` 3 项通过。
+- Harness 聊天记录分类：安装更新后连发两条不带 Siri session id 的同构请求，`api/state` 的 `chatHistory` 顶端出现唯一的 `session-d73f07c7…` 会话，累计 4 条消息（2 问 2 答），不再各占一条；旧记录保留原样。Safari 的「聊天记录」页实际显示这张卡片展开后的两轮对话。连接页在 Safari 里实际用「SiriAIUltra 自有模型」切到 direct（`~/.dsh/siriaiultra-bridge.json` 的 backend 变为 direct），再切回 Harness；概览顶部即时显示 `Harness / DeepSeek Harness / 已连接`，密钥行是「Harness设置」，设置页账号名仍是模型名 `deepseek-v4.1-flash-1214`。
 
 未验证的最后一环：这台 Mac 的「Siri AI.app」当前显示“Siri AI 不可用。请打开设置检查状态”，所以真实 Siri 语音/界面触发无法实测；上面是协议级验证。只要在系统设置里把 Siri AI 启用，直接对 Siri 说「问千问……」即可。
 

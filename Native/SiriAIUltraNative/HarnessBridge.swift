@@ -101,6 +101,66 @@ enum HarnessBridge {
 		}
 	}
 
+	/// Small live status for the web control panel. The plugin's token-protected
+	/// `/status` endpoint is the source; the browser never receives the token.
+	static func liveStatus(_ info: HarnessBridgeInfo) async -> [String: Any] {
+		guard let url = URL(string: info.baseURL + "/status") else { return offlineStatus(info) }
+		var request = URLRequest(url: url)
+		request.httpMethod = "GET"
+		request.timeoutInterval = 2
+		request.cachePolicy = .reloadIgnoringLocalCacheData
+		request.setValue("Bearer " + info.token, forHTTPHeaderField: "Authorization")
+		do {
+			let (data, response) = try await URLSession.shared.data(for: request)
+			guard let http = response as? HTTPURLResponse, http.statusCode == 200, data.count <= 64 * 1024,
+				  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+				  object["ok"] as? Bool == true,
+				  object["bridge"] as? String == "siriaiultra",
+				  (object["protocol"] as? NSNumber)?.intValue == bridgeProtocol else { return offlineStatus(info) }
+			var status = object
+			status["online"] = true
+			status["available"] = true
+			return status
+		} catch {
+			return offlineStatus(info)
+		}
+	}
+
+	static func offlineStatus(_ info: HarnessBridgeInfo) -> [String: Any] {
+		var status: [String: Any] = [
+			"ok": true,
+			"online": false,
+			"available": true,
+			"backend": info.backend,
+			"hasSession": info.sessionId != nil,
+		]
+		if let sessionId = info.sessionId { status["sessionId"] = sessionId }
+		return status
+	}
+
+	/// Switch the plugin's backend and immediately return the fresh live status.
+	static func switchBackend(_ info: HarnessBridgeInfo, to backend: String) async -> [String: Any] {
+		guard let url = URL(string: info.baseURL + "/backend") else {
+			return ["ok": false, "error": "DeepSeek Harness 桥接地址不对。"]
+		}
+		var request = URLRequest(url: url)
+		request.httpMethod = "POST"
+		request.timeoutInterval = 3
+		request.setValue("Bearer " + info.token, forHTTPHeaderField: "Authorization")
+		request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+		request.httpBody = try? JSONSerialization.data(withJSONObject: ["backend": backend])
+		do {
+			let (data, response) = try await URLSession.shared.data(for: request)
+			let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+			guard let http = response as? HTTPURLResponse, http.statusCode == 200, object?["ok"] as? Bool == true else {
+				return object ?? ["ok": false, "error": "切换失败。"]
+			}
+			return await liveStatus(info)
+		} catch {
+			return ["ok": false, "error": "切换失败：\(error.localizedDescription)"]
+		}
+	}
+
 	/// Save the user's own settings, then point only the request bundle at the local
 	/// OpenAI-compatible Relay endpoint. No model or key is written to the store.
 	static func settingsOverlay(_ info: HarnessBridgeInfo, current: String?) -> String? {
@@ -116,6 +176,9 @@ enum HarnessBridge {
 		settings["RelayKey"] = info.token
 		settings["RelayModel"] = "siriaiultra-harness"
 		settings["RelayFormat"] = "openai"
+		// The request bundle uses this to keep all Harness turns in one local
+		// chat-history conversation, keyed by the pinned Harness session ID.
+		settings["HarnessSessionId"] = info.sessionId ?? "siriaiultra-harness"
 		// siri-llm clamps the request timeout to 110 seconds. Keep the bridge
 		// deadline below that too.
 		settings["Timeout"] = "110"
