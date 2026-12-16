@@ -37,7 +37,7 @@ window.__ModuleLoader__.load({
       optionInactive: {
         // Switch the complete border value with the selection state. Changing
         // border-color alone leaves a stale white border in this React setup.
-        border: '0.5px solid var(--dsw-alias-border-l1)',
+        border: '1px solid var(--dsw-alias-border-l1)',
       },
       optionActive: {
         // DSH's dark theme brand token is near-white, so use a literal blue
